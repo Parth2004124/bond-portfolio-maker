@@ -1,0 +1,5 @@
+scipy>=1.11
+numpy
+pandas
+openpyxl
+streamlit>=1.30

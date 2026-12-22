@@ -1,0 +1,8 @@
+{"title": "Case 2: Rs 20 lakh, 30% slab, larger needs, tighter limits (illustrative)",
+ "capital": 2000000, "start": "2026-12-23", "horizon": "2029-12-31",
+ "needs": [{"date": "2027-06-15", "amount": 300000, "label": "Renovation"},
+           {"date": "2028-01-10", "amount": 500000, "label": "Car"},
+           {"date": "2029-06-01", "amount": 800000, "label": "Down payment"}],
+ "regime": "new", "other_income": 2500000,
+ "max_per_bond_pct": 0.15, "max_per_issuer_pct": 0.20, "min_bonds": 6, "min_position": 25000,
+ "cash_buffer": 25000, "cash_rate": 0.03}

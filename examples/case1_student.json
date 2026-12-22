@@ -1,0 +1,7 @@
+{"title": "Case 1: Rs 5 lakh, no other income, three staged needs (illustrative)",
+ "capital": 500000, "start": "2026-12-23", "horizon": "2028-12-31",
+ "needs": [{"date": "2027-08-01", "amount": 120000, "label": "Exam and course fees"},
+           {"date": "2028-02-01", "amount": 150000, "label": "Laptop and equipment"},
+           {"date": "2028-12-01", "amount": 200000, "label": "Planned purchase"}],
+ "regime": "new", "other_income": 0,
+ "max_per_bond_pct": 0.25, "max_per_issuer_pct": 0.30, "min_position": 10000, "cash_rate": 0.03}

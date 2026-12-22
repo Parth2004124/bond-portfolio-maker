@@ -1,0 +1,8 @@
+{"title": "Case 4: only bonds with a verified rating of A or better (directory bonds included)",
+ "capital": 1000000, "start": "2026-12-23", "horizon": "2029-12-31",
+ "needs": [{"date": "2028-06-01", "amount": 250000, "label": "Need 1"},
+           {"date": "2029-07-01", "amount": 400000, "label": "Need 2"}],
+ "regime": "old", "other_income": 900000,
+ "min_rating": "A", "allow_unverified_rating": false,
+ "include_sources": ["wint_curated", "wint_own", "directory_reference"],
+ "max_per_bond_pct": 0.40, "max_per_issuer_pct": 0.40, "min_position": 10000}

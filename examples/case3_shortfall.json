@@ -1,0 +1,5 @@
+{"title": "Case 3: need larger than capital can fund in time (stress test)",
+ "capital": 500000, "start": "2026-12-23", "horizon": "2028-06-30",
+ "needs": [{"date": "2027-02-01", "amount": 450000, "label": "Early large need"},
+           {"date": "2028-06-01", "amount": 150000, "label": "Later need"}],
+ "regime": "new", "other_income": 0, "max_per_bond_pct": 0.25, "max_per_issuer_pct": 0.30, "min_position": 10000}
