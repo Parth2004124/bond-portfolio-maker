@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bond ladder planner</title>
+<style>
+  :root { --ink:#1c2430; --muted:#5b6676; --line:#d7dce3; --soft:#f4f6f8; --accent:#1f3a5f; --warn:#fff4e5; --warnline:#e8c48a; --bad:#a33; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.5 -apple-system, "Segoe UI", Roboto, "Noto Sans", Arial, sans-serif; color:var(--ink); background:#fff; }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.45rem; margin: 0 0 4px; color: var(--accent); }
+  h2 { font-size: 1.05rem; margin: 28px 0 8px; color: var(--accent); }
+  .lede { color: var(--muted); font-size: .9rem; margin: 0 0 18px; }
+  label { display:block; font-weight:600; margin: 14px 0 4px; }
+  .hint { font-weight:400; color:var(--muted); font-size:.85rem; }
+  input[type=number], input[type=date], select { width:100%; padding:10px; font-size:16px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); }
+  .seg { display:flex; gap:0; border:1px solid var(--line); border-radius:6px; overflow:hidden; }
+  .seg label { flex:1; margin:0; text-align:center; padding:9px 4px; font-weight:500; cursor:pointer; border-right:1px solid var(--line); }
+  .seg label:last-child { border-right:0; }
+  .seg input { display:none; }
+  .seg input:checked + span { color:#fff; }
+  .seg label:has(input:checked) { background: var(--accent); color:#fff; }
+  .check { display:flex; align-items:center; gap:8px; font-weight:600; margin-top:16px; }
+  .check input { width:20px; height:20px; }
+  details { margin-top: 18px; border-top: 1px solid var(--line); padding-top: 8px; }
+  summary { cursor:pointer; color: var(--accent); font-weight:600; padding: 6px 0; }
+  .grid2 { display:grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+  button.go { margin-top:20px; width:100%; padding:13px; font-size:16px; font-weight:600; color:#fff; background:var(--accent); border:0; border-radius:6px; cursor:pointer; }
+  button.go:disabled { opacity:.6; }
+  .error { color: var(--bad); margin-top:10px; }
+  .numbers { display:grid; grid-template-columns: repeat(3, 1fr); gap:10px; margin: 8px 0 4px; }
+  .numbers div { border-top: 3px solid var(--accent); padding: 8px 2px; }
+  .numbers b { display:block; font-size: 1.15rem; }
+  .numbers span { color: var(--muted); font-size: .8rem; }
+  .plan p { margin: 6px 0; }
+  .note { background: var(--warn); border-left: 3px solid var(--warnline); padding: 8px 10px; margin: 8px 0; font-size: .88rem; }
+  table { width:100%; border-collapse: collapse; font-size: .85rem; }
+  th { text-align:left; background: var(--soft); color: var(--muted); font-weight:600; padding:6px; border-bottom:1px solid var(--line); }
+  td { padding:6px; border-bottom:1px solid var(--line); vertical-align: top; }
+  td.r, th.r { text-align:right; white-space: nowrap; }
+  .scroll { overflow-x:auto; }
+  .tiny { font-size:.78rem; color: var(--muted); }
+  svg text { font-size: 10px; fill: var(--muted); }
+  .legend span { display:inline-block; margin-right:14px; font-size:.8rem; color:var(--muted); }
+  .legend i { display:inline-block; width:10px; height:10px; margin-right:4px; vertical-align:-1px; }
+  footer { margin-top: 36px; border-top:1px solid var(--line); padding-top: 12px; color: var(--muted); font-size: .8rem; }
+  footer a { color: var(--accent); }
+  #catalogue td input[type=text] { width: 90px; padding:4px; font-size: 13px; }
+  #catalogue td select { padding:4px; font-size: 13px; width:auto; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bond ladder planner</h1>
+  <p class="lede">Spreads your money across several Wint Wealth bonds for the most after-tax money, with payouts timed to what you want back. Bond data read from Wint Wealth's public pages on 22 Dec 2026. Planning only: it never places orders, and every bond should be checked on Wint Wealth before investing.</p>
+
+  <label for="capital">How much do you have to invest? (Rs)</label>
+  <input id="capital" type="number" min="10000" step="1000" value="500000" inputmode="numeric">
+
+  <label>Regular payout after tax</label>
+  <div class="seg">
+    <label><input type="radio" name="freq" value="none"><span>None</span></label>
+    <label><input type="radio" name="freq" value="monthly" checked><span>Monthly</span></label>
+    <label><input type="radio" name="freq" value="quarterly"><span>Quarterly</span></label>
+  </div>
+  <div id="payoutBox">
+    <label for="payout">Amount each time (Rs) <span class="hint">Leave empty for the most you can take while getting your capital back</span></label>
+    <input id="payout" type="number" min="0" step="100" placeholder="Most possible" inputmode="numeric">
+  </div>
+
+  <div class="check"><input id="wantRepay" type="checkbox" checked><label for="wantRepay" style="margin:0">I want everything back by a date</label></div>
+  <div id="repayBox">
+    <input id="repay" type="date">
+  </div>
+  <p id="noRepayHint" class="tiny" hidden>No date: payouts run until the last bond on the list matures, and you get the rest back then.</p>
+
+  <details>
+    <summary>More settings (already set for you)</summary>
+    <div class="grid2">
+      <div><label for="start">Buy on</label><input id="start" type="date"></div>
+      <div><label for="regime">Tax regime</label><select id="regime"><option value="new">New</option><option value="old">Old</option></select></div>
+      <div><label for="other">Other taxable income a year (Rs)</label><input id="other" type="number" min="0" step="10000" value="0" inputmode="numeric"></div>
+      <div><label for="age">Age band (old regime)</label><select id="age"><option value="below_60">Below 60</option><option value="60_to_80">60 to 80</option><option value="above_80">Above 80</option></select></div>
+      <div><label for="maxBond">Max in one bond (%)</label><input id="maxBond" type="number" min="5" max="100" value="25"></div>
+      <div><label for="maxIssuer">Max with one issuer (%)</label><input id="maxIssuer" type="number" min="5" max="100" value="30"></div>
+      <div><label for="minPos">Smallest position (Rs) <span class="hint">empty = automatic</span></label><input id="minPos" type="number" min="1000" step="1000" placeholder="Automatic"></div>
+      <div><label for="cashRate">Idle cash earns (% a year)</label><input id="cashRate" type="number" min="0" max="10" step="0.25" value="3"></div>
+      <div><label for="floor">Rating floor</label><select id="floor"><option value="">None</option><option>AAA</option><option>AA+</option><option>AA</option><option>AA-</option><option>A+</option><option>A</option><option>A-</option><option>BBB+</option><option>BBB</option></select></div>
+      <div><label class="check" style="margin-top:34px"><input id="allowUnv" type="checkbox" checked> Allow unverified ratings</label></div>
+    </div>
+    <label>Bonds to choose from <span class="hint">Fill in a rating or payout schedule once you've checked it on the listing</span></label>
+    <div class="scroll"><table id="catalogue"></table></div>
+  </details>
+
+  <button class="go" id="go" disabled>Loading solver…</button>
+  <div class="error" id="err"></div>
+
+  <section id="out" hidden>
+    <h2>Your plan</h2>
+    <div class="numbers" id="numbers"></div>
+    <div class="plan" id="plan"></div>
+    <div id="notes"></div>
+    <h2>What to buy</h2>
+    <div class="scroll"><table id="ladder"></table></div>
+    <h2>Money coming back, by month</h2>
+    <div class="legend"><span><i style="background:#1f3a5f"></i>Interest</span><span><i style="background:#8fa7c4"></i>Principal</span><span><i style="background:#c9783c"></i>Paid out to you</span></div>
+    <div class="scroll" id="chart"></div>
+    <h2>Tax by year</h2>
+    <div class="scroll"><table id="tax"></table></div>
+    <p class="tiny">Tax is set aside from each bond payout before it counts as yours, at the extra tax your plan income adds on top of your other income (4% cess included; the new-regime rebate up to Rs 12 lakh counts). Issuers deduct 10% TDS once their interest to you passes Rs 10,000 in a tax year; any excess comes back as a refund after you file, assumed on 31 December after the tax year.</p>
+    <h2>Month by month</h2>
+    <div class="scroll"><table id="months"></table></div>
+    <p><button class="go" id="csv" style="background:#fff;color:var(--accent);border:1px solid var(--accent)">Download the month-by-month plan (CSV)</button></p>
+  </section>
+
+  <footer>
+    <p>How it works: a mixed-integer programme (HiGHS, run in your browser) picks whole lots of each bond so every payout is covered on its date, then makes the money you get back as large as possible after tax, with limits per bond and per issuer. It assumes you hold each bond to maturity and that issuers pay on time; it does not reinvest money from bonds that mature early.</p>
+    <p>Data limits: Wint's public cards show YTM, maturity and minimum only. Coupon is taken equal to YTM at par, payouts as monthly with principal at maturity, and ratings as unverified, unless you change them above. Tax rules are those for tax year 2026-27 (Income-tax Act 2025; Budget 2026 left slabs unchanged), applied to later years too; surcharge is not modelled.</p>
+    <p>Sources: <a href="https://www.wintwealth.com/taxation/">Wint Wealth taxation page</a> · <a href="https://www.incometaxindia.gov.in/w/section-393-6">Income-tax Act 2025, s.393</a> · <a href="https://www.bwlegalworld.com/article/budget-2026-keeps-income-tax-slabs-unchanged-for-fy-2026-27-591689">Budget 2026 slabs</a> · <a href="https://www.business-standard.com/budget/news/budget-2026-ltcg-tax-rates-unchanged-for-fy27-fm-sitharaman-126020100424_1.html">Bond capital gains, Budget 2026</a>. Solver: <a href="HIGHS-JS-LICENSE.txt">highs-js (MIT)</a>.</p>
+  </footer>
+</main>
+
+<script type="module">
+import loadHighs from "./highs.mjs";
+import * as P from "./planner.mjs";
+
+const $ = (id) => document.getElementById(id);
+const rs = (x) => "Rs " + Math.round(x).toLocaleString("en-IN");
+const pct = (x) => (x * 100).toFixed(2) + "%";
+const dt = (n) => P.fromDay(n).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" });
+
+const today = P.toDay(new Date().toISOString().slice(0, 10));
+$("start").value = P.iso(today + 1);
+$("repay").value = P.iso(P.toDay(`${new Date().getUTCFullYear() + 3}-12-31`));
+
+let catalogue = [];
+function drawCatalogue() {
+  const freqs = ["monthly", "quarterly", "semiannual", "annual", "maturity"];
+  $("catalogue").innerHTML = "<tr><th>Use</th><th>Bond</th><th class=r>YTM</th><th>Matures</th><th>Rating</th><th>Payouts</th><th>Structure</th></tr>" +
+    catalogue.map((r, i) => `<tr><td><input type=checkbox data-i=${i} data-f=enabled ${r.enabled === "1" ? "checked" : ""}></td>
+      <td><a href="${r.listing_url}" target="_blank" rel="noopener">${r.listing_name}</a></td>
+      <td class=r>${r.ytm_pct || r.coupon_pct}%</td><td>${dt(P.toDay(r.maturity))}</td>
+      <td><input type=text data-i=${i} data-f=rating value="${r.rating}"></td>
+      <td><select data-i=${i} data-f=payout_frequency>${freqs.map((f) => `<option ${f === r.payout_frequency ? "selected" : ""}>${f}</option>`).join("")}</select></td>
+      <td><select data-i=${i} data-f=structure>${["bullet", "amortising"].map((f) => `<option ${f === r.structure ? "selected" : ""}>${f}</option>`).join("")}</select></td></tr>`).join("");
+  $("catalogue").querySelectorAll("[data-i]").forEach((el) => el.addEventListener("change", () => {
+    const r = catalogue[+el.dataset.i];
+    r[el.dataset.f] = el.type === "checkbox" ? (el.checked ? "1" : "0") : el.value;
+  }));
+}
+
+function syncVisibility() {
+  const freq = document.querySelector("input[name=freq]:checked").value;
+  $("payoutBox").hidden = freq === "none";
+  $("repayBox").hidden = !$("wantRepay").checked;
+  $("noRepayHint").hidden = $("wantRepay").checked || freq === "none";
+}
+document.querySelectorAll("input[name=freq]").forEach((e) => e.addEventListener("change", syncVisibility));
+$("wantRepay").addEventListener("change", syncVisibility);
+syncVisibility();
+
+let highs, lastMonths = [];
+try {
+  const [h, cat] = await Promise.all([loadHighs({ locateFile: (f) => new URL(f, import.meta.url).href }),
+    fetch("catalogue.json").then((r) => r.json())]);
+  highs = h; catalogue = cat; drawCatalogue();
+  $("go").disabled = false; $("go").textContent = "Make my plan";
+} catch (e) { $("err").textContent = "Couldn't load the solver: " + e.message; }
+
+$("go").addEventListener("click", () => {
+  $("err").textContent = ""; $("out").hidden = true;
+  try {
+    const freq = document.querySelector("input[name=freq]:checked").value;
+    const payoutVal = $("payout").value.trim();
+    const capital = Number($("capital").value);
+    if (!(capital >= 10000)) throw new Error("Enter at least Rs 10,000 to invest.");
+    const bonds = catalogue.map(P.bondFromRow);
+    const defaultHorizon = Math.max(...bonds.filter((b) => b.enabled).map((b) => b.maturity));
+    const p = P.simpleInputs({
+      capital, start: $("start").value,
+      payout: freq === "none" ? null : (payoutVal === "" || Number(payoutVal) === 0 ? "max" : Number(payoutVal)),
+      payoutFrequency: freq === "quarterly" ? "quarterly" : "monthly",
+      repayDate: $("wantRepay").checked ? $("repay").value : null,
+      regime: $("regime").value, age: $("age").value, otherIncome: Number($("other").value || 0),
+      maxBond: Number($("maxBond").value) / 100, maxIssuer: Number($("maxIssuer").value) / 100,
+      minPosition: $("minPos").value ? Number($("minPos").value) : null, cashRate: Number($("cashRate").value) / 100,
+      minRating: $("floor").value || null, allowUnverified: $("allowUnv").checked, defaultHorizon,
+    });
+    if (freq !== "none" && !$("wantRepay").checked && (payoutVal === "" || Number(payoutVal) === 0))
+      p.minFinal = capital;
+    $("go").disabled = true; $("go").textContent = "Working out the best mix…";
+    setTimeout(() => { try { render(P.buildPlan(highs, bonds, p)); } catch (e) { $("err").textContent = e.message; }
+      $("go").disabled = false; $("go").textContent = "Make my plan"; }, 30);
+  } catch (e) { $("err").textContent = e.message; }
+});
+
+function render(r) {
+  const m = r.metrics, p = r.inputs;
+  if (!m || m.invested === undefined) { $("err").textContent = "No plan found: " + r.status; return; }
+  $("out").hidden = false;
+  const regular = p.needs.filter((n) => n.label.endsWith("payout"));
+  $("numbers").innerHTML =
+    `<div><b>${rs(m.invested)}</b><span>in ${m.bonds} bond${m.bonds === 1 ? "" : "s"}, ${m.issuers} issuer${m.issuers === 1 ? "" : "s"}</span></div>` +
+    (m.levelCount ? `<div><b>${rs(m.levelPayment)}</b><span>most you can take each ${p.payoutFrequency === "quarterly" ? "quarter" : "month"}, after tax</span></div>`
+      : `<div><b>${rs(m.finalCash)}</b><span>back on ${dt(p.horizon)}, after tax</span></div>`) +
+    `<div><b>${m.xirr === null ? "n/a" : pct(m.xirr)}</b><span>a year, after tax</span></div>`;
+  const lines = [];
+  if (regular.length) lines.push(`You get <b>${rs(regular[0].amount)}</b> after tax every ${p.payoutFrequency === "quarterly" ? "quarter" : "month"}, ${regular.length} times, from ${dt(regular[0].when)} to ${dt(regular[regular.length - 1].when)}.`);
+  if (m.levelCount) lines.push(`You can take <b>${rs(m.levelPayment)}</b> after tax every ${p.payoutFrequency === "quarterly" ? "quarter" : "month"}, ${m.levelCount} times, and still get your ${rs(p.capital)} back.`);
+  lines.push(`On <b>${dt(p.horizon)}</b> you get back <b>${rs(m.finalCash)}</b>, after tax.`);
+  if (p.capital - m.invested > 1) lines.push(`${rs(p.capital - m.invested)} stays in cash to cover early payouts.`);
+  $("plan").innerHTML = lines.map((l) => `<p>${l}</p>`).join("");
+  $("notes").innerHTML = r.warnings.map((w) => `<div class="note">${w}</div>`).join("");
+  $("ladder").innerHTML = "<tr><th>Bond</th><th class=r>Amount</th><th class=r>YTM</th><th>Matures</th><th>Rating</th></tr>" +
+    r.holdings.map((h) => `<tr><td><a href="${h.url}" target="_blank" rel="noopener">${h.bond}</a></td><td class=r>${rs(h.amount)}</td><td class=r>${pct(h.ytm)}</td><td>${dt(h.maturity)}</td><td>${h.rating}</td></tr>`).join("") +
+    `<tr><td><b>Total</b></td><td class=r><b>${rs(m.invested)}</b></td><td class=r>${pct(m.wytm)}</td><td></td><td></td></tr>`;
+  $("tax").innerHTML = "<tr><th>Tax year</th><th class=r>Plan interest</th><th class=r>Tax due</th><th class=r>TDS cut</th><th class=r>Pay (+) / refund (−) when filing</th></tr>" +
+    r.taxYears.map((t) => `<tr><td>${t.taxYear}</td><td class=r>${rs(t.bondInterest + t.cashInterest)}</td><td class=r>${rs(t.taxDue)}</td><td class=r>${rs(t.tds)}</td><td class=r>${rs(t.settle)}</td></tr>`).join("");
+  // monthly roll-up
+  const months = new Map();
+  r.events.forEach((e) => {
+    const key = P.iso(e.date).slice(0, 7);
+    const row = months.get(key) || { month: key, interest: 0, principal: 0, tax: 0, refund: 0, out: 0, short: 0, cash: 0 };
+    row.interest += e.interest + e.cashInterest; row.principal += e.principal; row.tax += e.withheld; row.refund += e.refund;
+    row.out += e.out; row.short += e.shortfall; row.cash = e.cash; months.set(key, row);
+  });
+  lastMonths = [...months.values()];
+  $("months").innerHTML = "<tr><th>Month</th><th class=r>Interest</th><th class=r>Principal</th><th class=r>Tax kept aside</th><th class=r>Refund</th><th class=r>Paid to you</th><th class=r>Cash after</th></tr>" +
+    lastMonths.map((x) => `<tr><td>${x.month}</td><td class=r>${rs(x.interest)}</td><td class=r>${rs(x.principal)}</td><td class=r>${rs(x.tax)}</td><td class=r>${rs(x.refund)}</td><td class=r>${rs(x.out)}${x.short > 1 ? ` <span style="color:var(--bad)">(short ${rs(x.short)})</span>` : ""}</td><td class=r>${rs(x.cash)}</td></tr>`).join("");
+  drawChart(lastMonths);
+}
+
+function drawChart(rows) {
+  const W = Math.max(640, rows.length * 9), H = 200, pad = 40, bw = Math.max(3, (W - pad - 10) / rows.length - 2);
+  const max = Math.max(1, ...rows.map((x) => Math.max(x.interest + x.principal, x.out)));
+  const y = (v) => H - 20 - (v / max) * (H - 40);
+  let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Money coming back each month">`;
+  [0, 0.5, 1].forEach((f) => { const v = max * f, yy = y(v); svg += `<line x1="${pad}" x2="${W}" y1="${yy}" y2="${yy}" stroke="#e4e8ee"/><text x="2" y="${yy + 3}">${v >= 100000 ? (v / 100000).toFixed(1) + "L" : Math.round(v / 1000) + "k"}</text>`; });
+  rows.forEach((x, i) => {
+    const x0 = pad + i * (bw + 2);
+    svg += `<rect x="${x0}" y="${y(x.interest)}" width="${bw / 2}" height="${H - 20 - y(x.interest)}" fill="#1f3a5f"/>`;
+    svg += `<rect x="${x0}" y="${y(x.interest + x.principal)}" width="${bw / 2}" height="${y(x.interest) - y(x.interest + x.principal)}" fill="#8fa7c4"/>`;
+    svg += `<rect x="${x0 + bw / 2}" y="${y(x.out)}" width="${bw / 2}" height="${H - 20 - y(x.out)}" fill="#c9783c"/>`;
+    if (x.month.endsWith("-01")) svg += `<text x="${x0}" y="${H - 5}">${x.month.slice(0, 4)}</text>`;
+  });
+  $("chart").innerHTML = svg + "</svg>";
+}
+
+$("csv").addEventListener("click", () => {
+  const head = "month,interest,principal,tax_kept_aside,tds_refund,paid_to_you,shortfall,cash_after\n";
+  const body = lastMonths.map((x) => [x.month, x.interest, x.principal, x.tax, x.refund, x.out, x.short, x.cash].map((v, i) => (i ? Math.round(v) : v)).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([head + body], { type: "text/csv" }));
+  a.download = "bond_ladder_plan.csv"; a.click();
+});
+</script>
+</body>
+</html>

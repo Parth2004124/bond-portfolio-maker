@@ -6,6 +6,13 @@ left on your chosen horizon date is as large as possible after tax.
 
 It only plans. It does not sign in to Wint Wealth, place orders or move money.
 
+## Web page
+
+Open **https://parth2004124.github.io/bond-portfolio-maker/** on a phone or laptop. It runs
+the same model in the browser (HiGHS compiled to WebAssembly, in `docs/`), so nothing is
+sent to a server. In testing on five cases it gave the same plans as the Python version
+below, to the rupee.
+
 ## The short version
 
 Give it **how much you have**, and **what you want back**: a monthly or quarterly payout
@@ -154,3 +161,5 @@ These cases are illustrations of the method, not recommendations of any bond.
 - `data/wint_catalogue_2026-12-22.csv`: the bond catalogue, with the date read and which fields were read
 - `examples/`: four sample plans and their Excel reports
 - `tests/test_planner.py`: tax figures checked by hand, yield reproduction, cash identity, limits
+- `docs/`: the web page (`index.html`, `planner.mjs`, bond list `catalogue.json`, and the
+  highs-js solver under its MIT licence)
