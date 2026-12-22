@@ -104,6 +104,22 @@ def test_simple_two_inputs():
         pass
 
 
+def test_payout_modes():
+    from bondmaker.simple import simple_plan
+    # fixed monthly payout plus a repayment date
+    r = simple_plan(500_000, catalogue_path=CAT, start=START, payout=3_000, payout_frequency="monthly",
+                    repay_date="2029-12-31")
+    pays = [e for e in r.events if e["need"] == 3_000]
+    assert len(pays) == 36 and r.metrics["shortfall_total"] < 1
+    # largest quarterly payout that still returns the capital
+    r = simple_plan(500_000, catalogue_path=CAT, start=START, payout="max", payout_frequency="quarterly",
+                    repay_date="2029-12-31")
+    assert r.metrics["level_payment"] > 5_000 and r.metrics["final_cash"] >= 500_000 - 1
+    # payout only: runs to the last maturity on the list
+    r = simple_plan(500_000, catalogue_path=CAT, start=START, payout=3_000)
+    assert r.inputs.horizon == date(2033, 12, 30) and r.metrics["shortfall_total"] < 1
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -54,6 +54,8 @@ class PlanInputs:
     cash_buffer: float = 0.0
     min_position: float = 0.0                            # smallest amount worth holding in one bond
     refund_month_day: tuple = (12, 31)                   # TDS refund assumed received on this date after the tax year ends
+    level_payment_dates: list = field(default_factory=list)  # dates of a payout whose size the solver maximises
+    min_final_cash: float = 0.0                          # cash that must be left on the horizon date
     include_sources: tuple = ("wint_curated", "wint_own")
 
     def other_income_for(self, y: int) -> float:
@@ -135,7 +137,8 @@ def build_plan(bonds: list[Bond], p: PlanInputs, max_iter: int = 6) -> PlanResul
                         "Listing cards carry no public rating: add ratings in the catalogue or allow unverified ones.")
 
     # event grid
-    dates = {p.start, p.horizon} | {n.when for n in needs}
+    level_dates = sorted(d for d in p.level_payment_dates if p.start < d <= p.horizon)
+    dates = {p.start, p.horizon} | {n.when for n in needs} | set(level_dates)
     for s in scheds.values():
         dates |= {d for d in s.dates if d <= p.horizon}
     years0 = sorted({T.tax_year_of(d) for d in dates})
@@ -149,6 +152,10 @@ def build_plan(bonds: list[Bond], p: PlanInputs, max_iter: int = 6) -> PlanResul
     need_at = np.zeros(K)
     for n in needs:
         need_at[idx[n.when]] += n.amount
+    level_at = np.zeros(K)
+    for d in level_dates:
+        level_at[idx[d]] += 1.0
+    has_level = bool(level_dates)
     years = sorted({T.tax_year_of(d) for d in grid})
 
     # per-bond, per-event flows (per Rs 1 invested)
@@ -189,10 +196,13 @@ def build_plan(bonds: list[Bond], p: PlanInputs, max_iter: int = 6) -> PlanResul
     sol = None
     for it in range(max_iter):
         # variable layout: n_i (nb ints) | y_i (nb bins) | s_k (K) | u_k (K)
-        nv = 2 * nb + 2 * K
+        nv = 2 * nb + 2 * K + 1                 # last variable: level payment w
+        W = nv - 1
         c = np.zeros(nv)
         c[2 * nb + K - 1] = -1.0                # maximise final cash
-        c[2 * nb + K:] = SHORTFALL_PENALTY      # penalise shortfall
+        c[2 * nb + K:2 * nb + 2 * K] = SHORTFALL_PENALTY      # penalise shortfall
+        if has_level:
+            c[W] = -100.0 * len(level_dates)    # the level payout comes first, final cash second
         lots = np.array([b.lot_size for b in elig])
         A = lil_matrix((K + 2 * nb + 64, nv)); lb = []; ub = []; row = 0
         # cash balance rows
@@ -200,6 +210,8 @@ def build_plan(bonds: list[Bond], p: PlanInputs, max_iter: int = 6) -> PlanResul
             y = T.tax_year_of(d); tau = rates[y]
             A[row, 2 * nb + k] = 1.0
             A[row, 2 * nb + K + k] = -1.0
+            if level_at[k]:
+                A[row, W] = level_at[k]
             if k == 0:
                 for i in range(nb):
                     A[row, i] = lots[i]
@@ -243,6 +255,9 @@ def build_plan(bonds: list[Bond], p: PlanInputs, max_iter: int = 6) -> PlanResul
         hi_b[:nb] = np.floor(cap_bond / lots)
         hi_b[nb:2 * nb] = 1
         lo_b[2 * nb:2 * nb + K] = p.cash_buffer
+        lo_b[2 * nb + K - 1] = max(p.cash_buffer, p.min_final_cash)
+        if not has_level:
+            hi_b[W] = 0
         integrality = np.zeros(nv); integrality[:2 * nb] = 1
         res = milp(c, constraints=LinearConstraint(A, lb, ub), bounds=Bounds(lo_b, hi_b),
                    integrality=integrality, options={"time_limit": 60, "mip_rel_gap": 1e-5})
@@ -274,7 +289,8 @@ def build_plan(bonds: list[Bond], p: PlanInputs, max_iter: int = 6) -> PlanResul
     status = "optimal" if res.status == 0 else res.message
 
     # ---------- reporting ----------
-    shortfall = sol[2 * nb + K:]
+    shortfall = sol[2 * nb + K:2 * nb + 2 * K]
+    level_amount = float(sol[-1]) if has_level else 0.0
     holdings = []
     for i, b in enumerate(elig):
         if amt[i] > 0.5:
@@ -316,7 +332,7 @@ def build_plan(bonds: list[Bond], p: PlanInputs, max_iter: int = 6) -> PlanResul
         payers = [elig[i].name for i in range(nb) if amt[i] and (gross[i, k] or prin[i, k])]
         events.append({"date": d, "interest": g, "principal": pr, "cash_interest": ci,
                        "tds": tds, "withheld_for_tax": withheld + cgt + ci * tau, "tds_refund": refund,
-                       "need": float(need_at[k]), "invested": float(amt.sum()) if k == 0 else 0.0,
+                       "need": float(need_at[k] + level_amount * level_at[k]), "invested": float(amt.sum()) if k == 0 else 0.0,
                        "shortfall": float(shortfall[k]), "cash_after": float(s[k]), "from": ", ".join(payers)})
         r = tax_rows[y]
         r["bond_interest"] += ti; r["cash_interest"] += ci; r["capital_gains"] += cg
@@ -329,7 +345,7 @@ def build_plan(bonds: list[Bond], p: PlanInputs, max_iter: int = 6) -> PlanResul
             refund_after_horizon += -r["settle_at_filing"]
         tax_list.append(r)
     total_need_met = float(sum(n.amount for n in needs) - shortfall.sum())
-    flows = [(p.start, -p.capital)] + [(n.when, n.amount) for n in needs]
+    flows = [(p.start, -p.capital)] + [(n.when, n.amount) for n in needs] + [(d, level_amount) for d in level_dates]
     flows.append((p.horizon, float(s[-1])))
     flows.sort(key=lambda x: x[0])
     wavg_ytm = (sum(h["amount"] * h["ytm"] for h in holdings) / amt.sum()) if amt.sum() else 0.0
@@ -337,6 +353,7 @@ def build_plan(bonds: list[Bond], p: PlanInputs, max_iter: int = 6) -> PlanResul
         "capital": p.capital, "invested": float(amt.sum()), "bonds_used": len(holdings),
         "issuers_used": len({h["issuer"] for h in holdings}),
         "cash_needs_total": float(sum(n.amount for n in needs)), "cash_needs_met": total_need_met,
+        "level_payment": level_amount, "level_payment_count": len(level_dates),
         "shortfall_total": float(shortfall.sum()), "final_cash": float(s[-1]),
         "weighted_ytm_pre_tax": float(wavg_ytm),
         "plan_after_tax_xirr": xirr(flows) if shortfall.sum() < 1 else None,

@@ -1,6 +1,7 @@
 """Bond ladder planner for Wint Wealth bonds.  Run:  streamlit run app.py
 
-Two inputs: how much you have, and when you need it back. Everything else is set
+Inputs: how much you have, and what you want back (a monthly or quarterly
+after-tax payout, a full repayment date, or both). Everything else is set
 automatically and can be changed under "More settings".
 Plans only. It never signs in to Wint Wealth, places orders or moves money.
 """
@@ -14,7 +15,7 @@ import streamlit as st
 from bondmaker.bonds import bond_from_row
 from bondmaker.optimiser import CashNeed, build_plan
 from bondmaker.report import write_report
-from bondmaker.simple import simple_inputs, summary_lines
+from bondmaker.simple import latest_maturity, simple_inputs, summary_lines
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 CAT_PATH = os.path.join(HERE, "data", "wint_catalogue_2026-12-22.csv")
@@ -25,13 +26,26 @@ st.caption("Bond data from Wint Wealth's public pages, read 22 Dec 2026. Plannin
            "Wint Wealth before investing.")
 
 capital = st.number_input("How much do you have to invest? (Rs)", 10_000, 100_000_000, 500_000, step=10_000)
-st.markdown("**When do you need money back?**  Leave the amount empty on the last date to take everything left.")
-payback_df = st.data_editor(
-    pd.DataFrame([{"date": date(date.today().year + 2, 12, 31), "amount": None}]),
-    num_rows="dynamic", hide_index=True, width="stretch", key="payback",
-    column_config={"date": st.column_config.DateColumn("Date", required=True),
-                   "amount": st.column_config.NumberColumn("Amount (Rs)", format="%d",
-                                                           help="Empty on the last row = everything left")})
+
+st.markdown("**What do you want back?** Give a regular payout, a full repayment date, or both.")
+freq_label = st.radio("Regular payout after tax", ["None", "Monthly", "Quarterly"], horizontal=True, index=1)
+payout = None
+if freq_label != "None":
+    payout_amt = st.number_input(f"{freq_label} amount you want, after tax (Rs). Leave at 0 for the most possible",
+                                 0, 10_000_000, 0, step=500)
+    payout = payout_amt if payout_amt > 0 else "max"
+want_repay = st.checkbox("I want everything back by a date", True)
+repay_date = st.date_input("Full repayment date", date(date.today().year + 3, 12, 31)) if want_repay else None
+if freq_label != "None" and not want_repay:
+    st.caption("No repayment date: payouts run until the last bond on the list matures, and you get the rest back then.")
+if freq_label != "None" and payout == "max" and not want_repay:
+    st.caption("'Most possible' keeps your full capital for the end.")
+
+with st.expander("One-off withdrawals (optional)"):
+    payback_df = st.data_editor(pd.DataFrame([{"date": None, "amount": None}]).astype({"date": "datetime64[ns]", "amount": "float"}),
+                                num_rows="dynamic", hide_index=True, width="stretch", key="payback",
+                                column_config={"date": st.column_config.DateColumn("Date"),
+                                               "amount": st.column_config.NumberColumn("Amount (Rs)", format="%d")})
 
 with st.expander("More settings (already set for you)"):
     start = st.date_input("Buy on", date.today() + timedelta(days=1))
@@ -61,11 +75,13 @@ with st.expander("More settings (already set for you)"):
         }, width="stretch", hide_index=True, key="cat")
 
 if st.button("Make my plan", type="primary"):
-    rows = [r for r in payback_df.to_dict("records") if r.get("date") is not None and not pd.isna(r.get("date"))]
-    payback = [(pd.to_datetime(r["date"]).date(),
-                None if r.get("amount") is None or pd.isna(r.get("amount")) else float(r["amount"])) for r in rows]
+    rows = [r for r in payback_df.to_dict("records")
+            if r.get("date") is not None and not pd.isna(r.get("date")) and r.get("amount") and not pd.isna(r.get("amount"))]
+    payback = [(pd.to_datetime(r["date"]).date(), float(r["amount"])) for r in rows]
     try:
-        p = simple_inputs(capital, payback, start=start, regime=regime, other_income=other_income)
+        p = simple_inputs(capital, payback, start=start, regime=regime, other_income=other_income,
+                          payout=payout, payout_frequency=freq_label.lower() if freq_label != "None" else "monthly",
+                          repay_date=repay_date, default_horizon=latest_maturity(CAT_PATH))
     except ValueError as e:
         st.error(str(e)); st.stop()
     p.age_band, p.max_per_bond_pct, p.max_per_issuer_pct = age_band, max_bond, max_issuer
@@ -84,7 +100,10 @@ if st.button("Make my plan", type="primary"):
     m = res.metrics
     c = st.columns(3)
     c[0].metric("Invested", f"Rs {m['invested']:,.0f}", f"{m['bonds_used']} bonds")
-    c[1].metric(f"Left on {p.horizon:%d %b %Y}", f"Rs {m['final_cash']:,.0f}", "after tax")
+    if m.get("level_payment_count"):
+        c[1].metric("Most you can take each time", f"Rs {m['level_payment']:,.0f}", "after tax")
+    else:
+        c[1].metric(f"Back on {p.horizon:%d %b %Y}", f"Rs {m['final_cash']:,.0f}", "after tax")
     c[2].metric("Return after tax", f"{m['plan_after_tax_xirr']:.2%}" if m["plan_after_tax_xirr"] is not None else "n/a")
     st.text("\n".join(summary_lines(res)))
     for w in res.warnings:

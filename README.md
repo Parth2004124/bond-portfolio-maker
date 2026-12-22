@@ -8,18 +8,27 @@ It only plans. It does not sign in to Wint Wealth, place orders or move money.
 
 ## The short version
 
-Give it two things: **how much you have**, and **when you need money back**. Everything
-else (tax, spread across bonds and issuers, the payout timeline) is set for you.
+Give it **how much you have**, and **what you want back**: a monthly or quarterly payout
+after tax, a full repayment date, or both. Everything else (tax, spread across bonds and
+issuers, the payout timeline) is set for you.
+
+- Payout and repayment date: you get the payout each period and everything else on the date.
+- Repayment date only: the plan makes the amount you get back on that date as large as possible.
+- Payout only: payouts run until the last bond on the list matures, and you get the rest then.
+- Payout left at 0 on the page (or `max`): the largest level payout that still returns your
+  full capital on the repayment date.
 
 ```bash
 python -m pip install -r requirements.txt
 streamlit run app.py                         # page: capital + payback dates, then "Make my plan"
-python -m bondmaker.simple 500000 2028-12-31:all
-python -m bondmaker.simple 500000 2027-08-01:120000 2028-02-01:150000 2028-12-31:all
+python -m bondmaker.simple 500000 --monthly 3000 --repay 2029-12-31
+python -m bondmaker.simple 500000 --quarterly max --repay 2029-12-31
+python -m bondmaker.simple 500000 --repay 2028-12-31
+python -m bondmaker.simple 500000 2027-08-01:120000 2028-12-31:all   # one-off withdrawals
 ```
 
-`all` (or an empty amount on the page) on the last date means "give me everything that's
-left then". Defaults: new tax regime with no other income, at most 25% in one bond and 30%
+Payouts are after tax: tax is set aside from each bond payout before it is counted as
+yours. Defaults: new tax regime with no other income, at most 25% in one bond and 30%
 with one issuer, smallest position Rs 10,000 (or a tenth of capital if lower), idle cash at
 3%. Each can be changed under "More settings" on the page.
 
