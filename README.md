@@ -6,9 +6,26 @@ left on your chosen horizon date is as large as possible after tax.
 
 It only plans. It does not sign in to Wint Wealth, place orders or move money.
 
+## The short version
+
+Give it two things: **how much you have**, and **when you need money back**. Everything
+else (tax, spread across bonds and issuers, the payout timeline) is set for you.
+
+```bash
+python -m pip install -r requirements.txt
+streamlit run app.py                         # page: capital + payback dates, then "Make my plan"
+python -m bondmaker.simple 500000 2028-12-31:all
+python -m bondmaker.simple 500000 2027-08-01:120000 2028-02-01:150000 2028-12-31:all
+```
+
+`all` (or an empty amount on the page) on the last date means "give me everything that's
+left then". Defaults: new tax regime with no other income, at most 25% in one bond and 30%
+with one issuer, smallest position Rs 10,000 (or a tenth of capital if lower), idle cash at
+3%. Each can be changed under "More settings" on the page.
+
 ## What it does
 
-You give it:
+Under the two inputs, the full planner takes:
 
 - **Capital** and a **start date** (when you would buy).
 - **Cash needs**: amounts and dates.

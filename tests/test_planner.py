@@ -90,6 +90,20 @@ def test_rating_floor_excludes_unverified():
     assert r.holdings == []  # every listing card is unrated in the public data
 
 
+def test_simple_two_inputs():
+    from bondmaker.simple import simple_plan, simple_inputs
+    r = simple_plan(500_000, [("2027-08-01", 120_000), ("2028-12-31", None)], catalogue_path=CAT, start=START)
+    assert r.status == "optimal" and r.metrics["shortfall_total"] < 1
+    assert r.inputs.horizon == date(2028, 12, 31) and len(r.inputs.needs) == 1
+    assert all(h["maturity"] <= date(2028, 12, 31) for h in r.holdings)
+    assert all(h["share"] <= 0.25 + 1e-9 for h in r.holdings)
+    try:
+        simple_inputs(500_000, [("2027-08-01", None), ("2028-12-31", 100_000)], start=START)
+        assert False, "an 'everything left' row before the last date should be refused"
+    except ValueError:
+        pass
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
