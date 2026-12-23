@@ -27,6 +27,10 @@ second). It:
   it as such (`rating_basis`);
 - waits at least a second between requests and caches pages in `data/.cache/`.
 
+To refresh from the web page, press **Refresh bond data**: it opens the repo's
+`Refresh bond data` workflow on GitHub, where **Run workflow** runs the fetcher on GitHub's
+servers and commits the new bond list. It runs only when started by hand.
+
 Wint has no public API or account link, so the planner cannot see holdings or place orders.
 Run on 23 Dec 2026: 18 live offers; 7 matched to their own ISIN page, 8 rated from the
 issuer's other bonds, 3 with no rating found (left out unless you include unrated bonds).

@@ -14,7 +14,10 @@
       <h1>Bond Ladder Planner</h1>
       <div class="sub">Spread your money across Wint Wealth bonds, timed to what you want back, after tax.</div>
     </div>
-    <span class="fresh" id="fresh">Loading bond data…</span>
+    <div class="freshbox">
+      <span class="fresh" id="fresh">Loading bond data…</span>
+      <button class="refresh" id="refreshBtn" title="Starts a fresh read of Wint Wealth's bond pages">Refresh bond data</button>
+    </div>
   </div>
   <div class="wrap"><nav class="tabs" id="tabs">
     <button data-tab="plan" class="on">Plan</button>
@@ -123,6 +126,20 @@
     </div>
   </section>
 </main>
+
+<div id="refreshPanel" class="wrap" hidden>
+  <div class="panel refresh-panel">
+    <h2>Refresh the bond data</h2>
+    <ol>
+      <li>Open the refresh job on GitHub: <a id="runLink" href="https://github.com/Parth2004124/bond-portfolio-maker/actions/workflows/refresh-bonds.yml" target="_blank" rel="noopener">Refresh bond data</a>. You need to be signed in to GitHub as the repo's owner.</li>
+      <li>Press <b>Run workflow</b>, then the green <b>Run workflow</b> button.</li>
+      <li>It reads Wint Wealth's public bond pages, which takes roughly 5 to 25 minutes, then updates this page.</li>
+      <li>Come back and press <b>Check for new data</b>.</li>
+    </ol>
+    <button class="ghost" id="reloadBtn">Check for new data</button> <button class="ghost" id="closeRefresh">Close</button>
+    <p class="hint" id="reloadMsg"></p>
+  </div>
+</div>
 
 <main id="tab-bonds" hidden style="padding:20px">
   <div class="panel">

@@ -102,3 +102,9 @@ svg text { font-family: var(--sans); }
 .method h3 { font: 600 1rem var(--serif); color: var(--navy); margin: 16px 0 4px; }
 footer.foot { color: var(--muted); font-size: .78rem; padding: 10px 20px 40px; }
 [hidden] { display: none !important; }
+
+.freshbox { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+button.refresh { background: #e8c27a; color: #14324f; border: 0; border-radius: 999px; padding: 5px 12px; font: 600 .8rem var(--sans); cursor: pointer; }
+.refresh-panel { margin: 16px 20px 0; }
+.refresh-panel ol { margin: 6px 0 12px; padding-left: 20px; font-size: .9rem; }
+.refresh-panel li { margin: 4px 0; }

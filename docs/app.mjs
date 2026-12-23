@@ -48,17 +48,33 @@ sync();
 
 // ---------- data ----------
 let highs, catalogue = [], readOn = "", lastMonths = [];
-try {
-  const [h, data] = await Promise.all([loadHighs({ locateFile: (f) => new URL(f, import.meta.url).href }),
-    fetch("catalogue.json", { cache: "no-cache" }).then((r) => r.json())]);
-  highs = h;
+let sortKey = "ytm_pct", sortDir = -1;
+async function loadCatalogue() {
+  const data = await fetch("catalogue.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
   catalogue = Array.isArray(data) ? data : data.bonds;
   readOn = Array.isArray(data) ? (catalogue[0]?.data_read_on || "") : data.read_on;
   const rated = catalogue.filter((r) => P.ratingRank(r.rating) !== null).length;
   $("fresh").textContent = `${catalogue.length} live Wint bonds · ${rated} rated · read ${dt(P.toDay(readOn))}`;
-  $("go").disabled = false; $("go").textContent = "Make my plan";
   drawBondTable(); drawMethod();
+}
+try {
+  const [h] = await Promise.all([loadHighs({ locateFile: (f) => new URL(f, import.meta.url).href }), loadCatalogue()]);
+  highs = h;
+  $("go").disabled = false; $("go").textContent = "Make my plan";
 } catch (e) { $("err").textContent = "Couldn't load: " + e.message; }
+
+// ---------- refresh ----------
+$("refreshBtn").addEventListener("click", () => { $("refreshPanel").hidden = false; $("reloadMsg").textContent = ""; });
+$("closeRefresh").addEventListener("click", () => { $("refreshPanel").hidden = true; });
+$("reloadBtn").addEventListener("click", async () => {
+  const before = readOn + "|" + catalogue.length;
+  try {
+    await loadCatalogue();
+    $("reloadMsg").textContent = before === readOn + "|" + catalogue.length
+      ? `No newer data yet (still from ${dt(P.toDay(readOn))}). The job may still be running; GitHub also takes a minute or two to publish the update.`
+      : `Updated: ${catalogue.length} bonds, read ${dt(P.toDay(readOn))}. Press Make my plan to use them.`;
+  } catch (e) { $("reloadMsg").textContent = "Couldn't reload: " + e.message; }
+});
 
 // ---------- plan ----------
 $("go").addEventListener("click", () => {
@@ -201,7 +217,6 @@ function drawMix(r) {
 }
 
 // ---------- live bonds tab ----------
-let sortKey = "ytm_pct", sortDir = -1;
 function drawBondTable() {
   const q = $("q").value.trim().toLowerCase(), fr = $("fRating").value, ff = $("fFreq").value, fs = $("fSrc").value;
   const okRating = (r) => {
