@@ -25,27 +25,21 @@ the same model in the browser (HiGHS compiled to WebAssembly, in `docs/`), so no
 sent to a server. In testing on five cases it gave the same plans as the Python version
 below, to the rupee.
 
-## Real bond data
+## Bond data: entered privately
 
-`python -m bondmaker.fetch_wint` refreshes the bond list from Wint Wealth's public bond
-pages and writes `data/catalogue.json` and `docs/catalogue.json` (the web page reads the
-second). It:
+Wint Wealth's User Terms (read 23 Dec 2026) bar robots, scrapers and systematic automated
+collection, and bar copying or republishing Wint's content; personal-use copying is allowed.
+So this public repo and its web pages carry no Wint offer list, and the automatic refresh job
+has been removed (23 Dec 2026, on Parth's decision).
 
-- reads the bond sitemap that Wint lists in its robots.txt, and nothing robots.txt disallows;
-- collects Wint's live offers (yield, maturity, minimum) from the offer cards on its pages;
-- matches each offer to its ISIN page by issuer and maturity, taking the series whose coupon
-  is closest to the offer's yield, and reads coupon, payout frequency, rating and issue type;
-- where no ISIN page matches, takes the issuer's rating on its newest secured NCDs and marks
-  it as such (`rating_basis`);
-- waits at least a second between requests and caches pages in `data/.cache/`.
+To plan, load your own list of offers on the web page with **Load my offer list**. The file
+is read in your browser and is not uploaded. It uses the same fields as before (issuer, ytm_pct,
+maturity, min_investment, lot_size, coupon_pct, payout_frequency, structure, rating, source,
+enabled). For the Streamlit page and the tests, save the list as `data/my_offers.csv` (ignored
+by git) or set `BOND_OFFERS_FILE`.
 
-To refresh from the web page, press **Refresh bond data**: it opens the repo's
-`Refresh bond data` workflow on GitHub, where **Run workflow** runs the fetcher on GitHub's
-servers and commits the new bond list. It runs only when started by hand.
-
-Wint has no public API or account link, so the planner cannot see holdings or place orders.
-Run on 23 Dec 2026: 18 live offers; 7 matched to their own ISIN page, 8 rated from the
-issuer's other bonds, 3 with no rating found (left out unless you include unrated bonds).
+`bondmaker/fetch_wint.py` is kept as code only and is not run anywhere. Asking Wint for written
+consent or a data feed is the route to automatic reading.
 
 ## The short version
 
@@ -128,61 +122,6 @@ What the objective does not see: credit risk. A higher yield usually means a wea
 and the optimiser will lean towards the highest yields that the limits allow. The issuer cap,
 the rating floor and your own review of each bond are the controls on that.
 
-## Bond data, and what could not be read
-
-Read from Wint Wealth's public pages on **22 December 2026**. No public API, CSV or data
-feed was found; the main bonds page and the individual listing pages draw their figures
-in the browser, so the reliable public source was the bond cards shown on Wint's bond
-directory pages.
-
-| Field | Status for the 20 listed bonds |
-|---|---|
-| Issuer, YTM, maturity | Read from the cards |
-| Minimum investment | Read: Rs 1,000 for the 10 bonds curated by Wint Wealth, Rs 10,000 for the 10 "Bonds by Wint Wealth" |
-| Coupon, price | Not shown. Modelled as bought at par with coupon equal to YTM |
-| Payout frequency, repayment structure | Not shown. Modelled as monthly interest with principal at maturity |
-| Credit rating | Not shown. Marked `UNVERIFIED` |
-| Listed or unlisted | Not shown. Treated as unlisted for tax, which only matters if bought below par |
-
-Three bonds from Wint's ISIN directory (Muthoottu Mini Financiers ICRA A, Sundaram Finance
-CRISIL AAA, Bangalore International Airport CRISIL AAA) are included switched off. Their
-pages show coupon, frequency and rating, but whether they can be bought on Wint was not
-confirmed. They show how the rating floor and below-par pricing work.
-
-Before investing, check each chosen bond's rating, payout schedule and structure on its
-Wint listing (visible after signing in) and correct the catalogue. Some bonds sold on such platforms repay
-principal in instalments rather than at maturity (the planner supports this as
-`amortising`), and that would change the cash timeline.
-
-## Tax rules applied (resident individual, tax year 2026-27)
-
-| Item | Rule used | Source |
-|---|---|---|
-| Bond interest | Slab rate, as income from other sources, plus 4% cess | Wint Wealth taxation page |
-| Slabs, new regime | Nil to 4L, 5% to 8L, 10% to 12L, 15% to 16L, 20% to 20L, 25% to 24L, 30% above; no tax up to 12L after rebate | BW Legal World, 1 Feb 2026 (Budget 2026: unchanged) |
-| Slabs, old regime | Nil to 2.5L (3L at 60–80, 5L above 80), 5% to 5L, 20% to 10L, 30% above; 87A rebate to 5L | same |
-| TDS | 10% on the whole interest once a payer's interest to you passes Rs 10,000 in a tax year | Income-tax Act 2025, s.393(1) Table Sl. 5(i); Wint taxation page |
-| Held to maturity at par | No capital gain | Wint Wealth taxation page |
-| Gain at redemption if bought below par | Listed, held over 12 months: 12.5%. Otherwise, and always for unlisted: slab rate | Finance (No. 2) Act 2024, from 23 Jul 2024; Business Standard, 1 Feb 2026 |
-
-Assumptions to keep in view:
-
-- Later tax years are assumed to keep the 2026-27 rules.
-- A TDS refund is assumed to arrive on 31 December after the tax year ends. A refund due
-  after the horizon is reported but not counted in the final cash.
-- Not modelled: surcharge (income above Rs 50 lakh), advance-tax instalment dates,
-  old-regime deductions (enter income after deductions), selling a bond before maturity,
-  default or delay by an issuer, and reinvesting money once a bond matures.
-
-## Sample runs (bond data of 22 Dec 2026; start 23 Dec 2026)
-
-| Case | Setup | Result |
-|---|---|---|
-| 1 | Rs 5 lakh, no other income, needs of 1.2L (Aug 2027), 1.5L (Feb 2028), 2L (Dec 2028) | 6 bonds, 6 issuers; all needs met; Rs 1.03 lakh left at end-2028; whole-plan return after tax 9.86%. No tax due (under the 12L rebate), but Rs 3,639 of TDS is deducted and comes back as a refund |
-| 2 | Rs 20 lakh, Rs 25 lakh other income, max 15% per bond, 20% per issuer, at least 6 bonds | 9 bonds, 8 issuers; all needs met; return after tax 5.90% against 10.48% pre-tax YTM. The gap is mostly the 31.2% tax rate, plus money sitting at 3% after early maturities |
-| 3 | Rs 5 lakh with Rs 4.5 lakh needed in Feb 2027 | Needs cannot all be met; shortfall of Rs 79,618 reported |
-| 4 | Rating floor A, unverified ratings excluded, directory bonds switched on | Only the three rated directory bonds qualify; return after tax 6.10% |
-
 These cases are illustrations of the method, not recommendations of any bond.
 
 ## Files
@@ -192,8 +131,8 @@ These cases are illustrations of the method, not recommendations of any bond.
 - `bondmaker/optimiser.py`: the MILP and the reporting of results
 - `bondmaker/report.py`: Excel report
 - `app.py`: Streamlit page
-- `data/wint_catalogue_2026-12-22.csv`: the bond catalogue, with the date read and which fields were read
-- `examples/`: four sample plans and their Excel reports
+- `data/my_offers.csv`: your private bond offer list (not in git)
+- `examples/`: four sample plan inputs (the Excel reports were removed with the Wint data)
 - `tests/test_planner.py`: tax figures checked by hand, yield reproduction, cash identity, limits
-- `docs/`: the web page (`index.html`, `planner.mjs`, bond list `catalogue.json`, and the
+- `docs/`: the web page (`index.html`, `planner.mjs`, and the
   highs-js solver under its MIT licence)

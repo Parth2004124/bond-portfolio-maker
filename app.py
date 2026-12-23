@@ -18,11 +18,17 @@ from bondmaker.report import write_report
 from bondmaker.simple import latest_maturity, simple_inputs, summary_lines
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CAT_PATH = os.path.join(HERE, "data", "wint_catalogue_2026-12-22.csv")
+# Wint Wealth's terms bar automated collection and republishing, so the repo carries no Wint offer list.
+# Put your own list at data/my_offers.csv (ignored by git) or point BOND_OFFERS_FILE at it.
+CAT_PATH = os.environ.get("BOND_OFFERS_FILE", os.path.join(HERE, "data", "my_offers.csv"))
 
 st.set_page_config(page_title="Bond ladder planner", layout="centered")
 st.title("Bond ladder planner")
-st.caption("Bond data from Wint Wealth's public pages, read 22 Dec 2026. Planning only: check every bond on "
+if not os.path.exists(CAT_PATH):
+    st.error("No bond offer list found. Live offers are entered privately: save your list as data/my_offers.csv "
+             "or set BOND_OFFERS_FILE.")
+    st.stop()
+st.caption("Bond data from your own offer list. Planning only: check every bond on "
            "Wint Wealth before investing.")
 
 capital = st.number_input("How much do you have to invest? (Rs)", 10_000, 100_000_000, 500_000, step=10_000)
