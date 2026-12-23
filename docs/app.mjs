@@ -116,11 +116,75 @@ $("go").addEventListener("click", () => {
     if (!risk.floor && !$("incUnrated").checked) { p.minRating = "D"; }
     $("go").disabled = true; $("go").textContent = "Working out the best mix…";
     setTimeout(() => {
-      try { render(P.buildPlan(highs, bonds, p)); } catch (e) { $("err").textContent = e.message; }
+      try { comparePlans(p); } catch (e) { $("err").textContent = e.message; }
       $("go").disabled = false; $("go").textContent = "Make my plan";
     }, 20);
   } catch (e) { $("err").textContent = e.message; }
 });
+
+// ---------- planner, not calculator: build alternatives, check them, explain ----------
+let lastPlans = [];
+const total = (r) => r.events.reduce((a, e) => a + e.out, 0) + r.metrics.finalCash;
+const topIssuerShare = (r) => {
+  const m = new Map(); r.holdings.forEach((h) => m.set(h.issuer, (m.get(h.issuer) || 0) + h.amount));
+  return Math.max(0, ...m.values()) / r.inputs.capital;
+};
+function comparePlans(p) {
+  const fresh = () => catalogue.map(P.bondFromRow);
+  const plans = [];
+  const a = P.buildPlan(highs, fresh(), p);
+  plans.push({ key: "yours", name: "Your limits", sub: `max ${Math.round(p.maxBond * 100)}% per bond, ${Math.round(p.maxIssuer * 100)}% per issuer`, r: a });
+  if (p.maxBond < 1 || p.maxIssuer < 1) {
+    const pb = { ...p, maxBond: 1, maxIssuer: 1 };
+    plans.push({ key: "open", name: "No spread limits", sub: "the solver may put everything in one bond", r: P.buildPlan(highs, fresh(), pb) });
+  }
+  const excludedIds = new Set((a.excluded || []).map(([b]) => b.id));
+  const elig = fresh().filter((b) => b.enabled && !excludedIds.has(b.id));
+  if (elig.length > 1) {
+    const top = elig.sort((x, y) => (y.ytm ?? y.coupon) - (x.ytm ?? x.coupon))[0];
+    const only = fresh(); only.forEach((b) => { if (b.id !== top.id) b.enabled = false; });
+    plans.push({ key: "top", name: `All in the highest yield`, sub: `${top.issuer}, ${((top.ytm ?? top.coupon) * 100).toFixed(2)}%, matures ${dt(top.maturity)}`,
+      r: P.buildPlan(highs, only, { ...p, maxBond: 1, maxIssuer: 1 }) });
+  }
+  plans.forEach((x) => { x.total = x.r.metrics.invested === undefined ? 0 : total(x.r); x.conc = x.r.metrics.invested ? topIssuerShare(x.r) : 0; });
+  lastPlans = plans;
+  render(plans[0].r);
+  drawCompare(plans, 0);
+}
+function drawCompare(plans, shown) {
+  const best = plans.reduce((b, x) => (x.total > b.total ? x : b), plans[0]);
+  const mine = plans[0];
+  const lvl = plans[0].r.metrics.levelCount ? "payout" : "back";
+  const row = (x, i) => {
+    const m = x.r.metrics, per = x.r.inputs.payoutFrequency === "quarterly" ? "quarter" : "month";
+    const main = m.levelCount ? `${rs(m.levelPayment)} a ${per}` : rs(m.finalCash) + " back";
+    return `<tr class="${i === shown ? "shown" : ""}"><td><b>${esc(x.name)}</b>${x === best ? ' <span class="tag">most money</span>' : ""}<div class="src">${esc(x.sub)}</div></td>
+      <td class="r num">${rs(m.invested)}<div class="src">${rs(x.r.inputs.capital - m.invested)} idle at start</div></td>
+      <td class="r num">${main}</td><td class="r num">${m.xirr === null ? "n/a" : pct(m.xirr)}</td><td class="r num">${rs(x.total)}</td>
+      <td class="r num">${m.issuers} · ${pct(x.conc, 0)}</td>
+      <td>${i === shown ? "<span class='src'>shown below</span>" : `<button class="ghost" data-i="${i}">Show this plan</button>`}</td></tr>`;
+  };
+  const gap = best.total - mine.total;
+  const ip = mine.r.inputs, lines = [];
+  if (best === mine || gap < Math.max(200, 0.002 * ip.capital)) {
+    lines.push(`Your limits cost little here: no alternative gets you more than ${rs(Math.max(0, gap))} extra in total.`);
+  } else {
+    lines.push(`${best.name} gets you ${rs(gap)} more in total, but puts ${pct(best.conc, 0)} of your money with one issuer, so a single default would hit ${pct(best.conc, 0)} of it.`);
+    lines.push(`Your limits give up that ${rs(gap)} for spread: no bond can take more than ${Math.round(ip.maxBond * 100)}% (${rs(ip.maxBond * ip.capital)}) and no issuer more than ${Math.round(ip.maxIssuer * 100)}% (${rs(ip.maxIssuer * ip.capital)}).`
+      + (ip.capital < 200000 ? " The planner suggests looser limits for amounts under ₹2 lakh because a few lots fill a tight cap." : ""));
+  }
+  const top = plans.find((x) => x.key === "top");
+  if (top && top !== best && top.r.holdings[0]) {
+    const h = top.r.holdings[0], gapDays = ip.horizon - h.maturity;
+    if (gapDays > 60) lines.push(`The highest yield isn't the most money: ${h.issuer} pays ${pct(h.ytm)} but matures on ${dt(h.maturity)}, so from then until ${dt(ip.horizon)} the money earns only the ${(ip.cashRate * 100).toFixed(1)}% cash rate.`);
+  }
+  const advice = lines.join(" ");
+  $("compare").innerHTML = `<table class="t"><tr><th>Plan</th><th class=r>Invested</th><th class=r>${lvl === "payout" ? "Most payout" : "Back on date"}</th><th class=r>Return after tax</th><th class=r>Total you get</th><th class=r>Issuers · largest</th><th></th></tr>`
+    + plans.map(row).join("") + `</table><p class="why" style="margin:10px 0 0">${esc(advice)}</p>`;
+  $("compare").querySelectorAll("button[data-i]").forEach((b) => b.addEventListener("click", () => {
+    const i = Number(b.dataset.i); render(lastPlans[i].r); drawCompare(lastPlans, i);
+  }));
+}
 
 function render(r) {
   const m = r.metrics, p = r.inputs;
