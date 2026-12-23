@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Family Investment Planner</title>
-<meta name="description" content="Retirement income from Wint Wealth bonds for parents: capital needed or income possible, whose name to hold it in, term cover, emergency fund and the HUF path.">
+<meta name="description" content="Retirement income from bonds, SCSS and FDs for parents: capital needed or income possible, whose name to hold it in, term cover, emergency fund and the HUF path.">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -16,7 +16,8 @@
     </div>
     <div class="freshbox">
       <span class="fresh" id="fresh">Loading data…</span>
-      <button class="refresh" id="refreshBtn" title="Starts a fresh read of the bond pages and market rates">Refresh all data</button>
+      <label class="refresh" for="offerFile" title="Your file is read in this browser only and is not uploaded">Load my offer list</label>
+      <input type="file" id="offerFile" accept=".json,application/json" hidden>
     </div>
   </div>
   <div class="wrap"><nav class="tabs" id="tabs">
@@ -26,19 +27,6 @@
     <a class="tablink" href="./">← Bond ladder planner</a>
   </nav></div>
 </header>
-
-<div id="refreshPanel" class="wrap" hidden>
-  <div class="panel refresh-panel">
-    <h2>Refresh all data</h2>
-    <ol>
-      <li>Open the refresh job on GitHub: <a href="https://github.com/Parth2004124/bond-portfolio-maker/actions/workflows/refresh-bonds.yml" target="_blank" rel="noopener">Refresh bond data</a>. You need to be signed in to GitHub as the repo's owner.</li>
-      <li>Press <b>Run workflow</b>, then the green <b>Run workflow</b> button. It reads Wint Wealth's bond pages and the market rates (G-sec yields, SCSS rate), then updates this page.</li>
-      <li>Come back and press <b>Check for new data</b>.</li>
-    </ol>
-    <button class="ghost" id="reloadBtn">Check for new data</button> <button class="ghost" id="closeRefresh">Close</button>
-    <p class="hint" id="reloadMsg"></p>
-  </div>
-</div>
 
 <div class="wrap">
 <main class="layout" id="tab-retire">

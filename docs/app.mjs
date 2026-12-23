@@ -68,31 +68,27 @@ let highs, catalogue = [], readOn = "", lastMonths = [], bm = null;
 let sortKey = "ytm_pct", sortDir = -1;
 const recovery = () => Math.min(100, Math.max(0, Number($("recovery").value || 30)));
 const bp = (x) => (x === null || x === undefined ? "–" : Math.round(x * 10000) + " bp");
-async function loadCatalogue() {
-  const data = await fetch("catalogue.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
-  catalogue = Array.isArray(data) ? data : data.bonds;
-  readOn = Array.isArray(data) ? (catalogue[0]?.data_read_on || "") : data.read_on;
+// Wint Wealth's terms bar automated collection and republishing of its content, so this public page
+// carries no Wint offer list. The user loads their own list from a file; it is read in this browser only.
+function useCatalogue(data, name) {
+  catalogue = Array.isArray(data) ? data : (data.bonds || []);
+  readOn = Array.isArray(data) ? (catalogue[0]?.data_read_on || "") : (data.read_on || "");
   const rated = catalogue.filter((r) => P.ratingRank(r.rating) !== null).length;
-  $("fresh").textContent = `${catalogue.length} live Wint bonds · ${rated} rated · read ${dt(P.toDay(readOn))}`;
+  $("fresh").textContent = catalogue.length
+    ? `${catalogue.length} bonds from your file${name ? " " + name : ""} · ${rated} rated${readOn ? " · read " + dt(P.toDay(readOn)) : ""}`
+    : "No bond offers loaded. Live offers are entered privately: load your own list to plan.";
   drawBondTable(); drawMethod(); if (bm) drawMarket();
 }
 try {
-  const [h, b] = await Promise.all([loadHighs({ locateFile: (f) => new URL(f, import.meta.url).href }), fetch("benchmarks.json", { cache: "no-cache" }).then((r) => r.json()), loadCatalogue()]);
-  highs = h; bm = b; drawMarket();
+  const [h, b] = await Promise.all([loadHighs({ locateFile: (f) => new URL(f, import.meta.url).href }), fetch("benchmarks.json", { cache: "no-cache" }).then((r) => r.json())]);
+  highs = h; bm = b; useCatalogue([]);
   $("go").disabled = false; $("go").textContent = "Make my plan";
 } catch (e) { $("err").textContent = "Couldn't load: " + e.message; }
 
-// ---------- refresh ----------
-$("refreshBtn").addEventListener("click", () => { $("refreshPanel").hidden = false; $("reloadMsg").textContent = ""; });
-$("closeRefresh").addEventListener("click", () => { $("refreshPanel").hidden = true; });
-$("reloadBtn").addEventListener("click", async () => {
-  const before = readOn + "|" + catalogue.length;
-  try {
-    await loadCatalogue();
-    $("reloadMsg").textContent = before === readOn + "|" + catalogue.length
-      ? `No newer data yet (still from ${dt(P.toDay(readOn))}). The job may still be running; GitHub also takes a minute or two to publish the update.`
-      : `Updated: ${catalogue.length} bonds, read ${dt(P.toDay(readOn))}. Press Make my plan to use them.`;
-  } catch (e) { $("reloadMsg").textContent = "Couldn't reload: " + e.message; }
+$("offerFile").addEventListener("change", async (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  try { useCatalogue(JSON.parse(await f.text()), f.name); $("err").textContent = ""; }
+  catch (e) { $("err").textContent = "Couldn't read that file: " + e.message; }
 });
 
 // ---------- plan ----------
@@ -104,6 +100,7 @@ $("go").addEventListener("click", () => {
     const payoutVal = $("payout").value.trim();
     const capital = Number($("capital").value);
     if (!(capital >= 10000)) throw new Error("Enter at least ₹10,000 to invest.");
+    if (!catalogue.length) throw new Error("Load your own list of bond offers first (button at the top). This public page carries no Wint offer list.");
     const bonds = catalogue.map(P.bondFromRow);
     const defaultHorizon = Math.max(...bonds.filter((b) => b.enabled).map((b) => b.maturity));
     const p = P.simpleInputs({
@@ -210,7 +207,7 @@ function render(r) {
   lines.push(`On <b>${dt(p.horizon)}</b> you get back <b>${rs(m.finalCash)}</b> after tax.`);
   $("story").innerHTML = lines.map((l) => `<p>${l}</p>`).join("") + (r.explain || []).map((l) => `<p class="why">${esc(l)}</p>`).join("");
   $("notes").innerHTML = r.warnings.map((w) => `<div class="note">${esc(w)}</div>`).join("");
-  $("buyNote").textContent = `prices and yields as read ${dt(P.toDay(readOn))}`;
+  $("buyNote").textContent = readOn ? `prices and yields as read ${dt(P.toDay(readOn))}` : "prices and yields as in the list you loaded";
 
   // holdings
   $("holdings").innerHTML = `<tr><th>Bond</th><th>Rating</th><th class=r>Amount</th><th class=r>Yield</th><th class=r>Coupon</th><th>Payouts</th><th>Matures</th><th></th></tr>` +
@@ -311,7 +308,7 @@ function drawBondTable() {
   const rows = catalogue.filter((b) => (!q || (b.issuer + " " + (b.isin || "")).toLowerCase().includes(q)) && okRating(b.rating)
     && (!ff || b.payout_frequency === ff) && (!fs || b.source === fs))
     .sort((a, b) => { const x = a[sortKey], y = b[sortKey]; return (x > y ? 1 : x < y ? -1 : 0) * sortDir; });
-  $("bondsIntro").textContent = `${catalogue.length} bonds open for investment on Wint Wealth, read from its public bond pages on ${dt(P.toDay(readOn))}. Ratings, coupons and payout frequency come from each bond's ISIN page where a match was found.`;
+  $("bondsIntro").textContent = `${catalogue.length ? catalogue.length + " bonds from the list you loaded" + (readOn ? ", read " + dt(P.toDay(readOn)) : "") + ". It stays in this browser and is not sent anywhere." : "No offers loaded. Live bond offers are entered privately: this public page carries no Wint Wealth offer list."}`;
   const th = (k, l, cls = "") => `<th class="sort ${cls}" data-k="${k}">${l}${sortKey === k ? (sortDir > 0 ? " ▲" : " ▼") : ""}</th>`;
   $("bondTable").innerHTML = `<tr>${th("issuer", "Issuer")}${th("rating", "Rating")}${th("ytm_pct", "Yield", "r")}${th("coupon_pct", "Coupon", "r")}${th("payout_frequency", "Payouts")}${th("maturity", "Matures")}${th("min_investment", "Minimum", "r")}<th>ISIN</th><th></th></tr>` +
     rows.map((b) => `<tr><td><b>${esc(b.issuer)}</b><div class="src">${b.source === "wint_own" ? "Bonds by Wint" : "Curated by Wint"}${b.notes ? " · " + esc(b.notes) : ""}</div></td><td>${chip(b.rating)}</td>
@@ -330,11 +327,11 @@ function drawMethod() {
   $("methodBody").innerHTML = `
   <h2>How the planner works</h2>
   <h3>The question it answers</h3>
-  <p>Given your capital, a regular payout you want after tax, a date by which you want everything back, or both, which mix of Wint Wealth bonds gets you the most money while paying every payout on time?</p>
+  <p>Given your capital, a regular payout you want after tax, a date by which you want everything back, or both, which mix of bonds gets you the most money while paying every payout on time?</p>
   <h3>The model</h3>
   <p>A mixed-integer programme, solved by HiGHS running in your browser. It buys whole lots of each bond on the start date, follows every coupon and redemption to the repayment date, sets aside tax as each payment arrives, and keeps cash at or above zero on every date. Within the risk level and the limits per bond and per issuer, it makes the money you get back as large as possible. If you leave the payout empty, it finds the largest level payout that still returns your full capital.</p>
   <h3>The data</h3>
-  <p>Live offers (issuer, yield, maturity, minimum) come from the cards on Wint Wealth's public bond pages. Each offer is matched to its ISIN page by issuer and maturity; that page gives the coupon, payout frequency, rating and issue type. Read on ${dt(P.toDay(readOn))}. Wint offers no public data feed or account link, so the plan cannot see your holdings or place orders, and data is refreshed by re-running the fetcher.</p>
+  <p>Live bond offers are entered privately: you load your own list (issuer, yield, maturity, minimum, rating, coupon, payout frequency) from a file, and it stays in this browser. This public page carries no Wint Wealth offer list, because Wint's terms bar automated collection and republishing of its content. The plan cannot see your holdings or place orders.</p>
   <h3>Tax</h3>
   <p>Interest is taxed at your slab rate as income from other sources, using the 2026-27 slabs (unchanged by Budget 2026), the new-regime rebate up to ₹12 lakh, and 4% cess. Issuers deduct 10% TDS once their interest to you passes ₹10,000 in a tax year (Income-tax Act 2025, s.393); any excess is assumed to come back as a refund on 31 December after the tax year. A gain on redemption, if a bond is priced below par, is taxed at 12.5% for a listed bond held over a year, otherwise at slab rate.</p>
   <h3>Risk measures</h3>
@@ -406,7 +403,7 @@ function drawMarket() {
   if (!bm || !catalogue.length) return;
   const settle = P.toDay(new Date().toISOString().slice(0, 10)) + 1;
   const rows = catalogue.map(P.bondFromRow).filter((b) => b.maturity > settle).map((b) => ({ b, m: A.bondRow(bm, b, settle, recovery()) }));
-  $("curveIntro").textContent = `Each dot is a live Wint bond at its yield and years to maturity, coloured by rating band. The line is the government bond curve from CCIL on ${dt(P.toDay(bm.gsec.as_of))}; the gap between a dot and the line is that bond's credit spread.`;
+  $("curveIntro").textContent = `Each dot is a bond from the list you loaded, at its yield and years to maturity, coloured by rating band. The line is the government bond curve from CCIL on ${dt(P.toDay(bm.gsec.as_of))}; the gap between a dot and the line is that bond's credit spread.`;
   const W = 860, H = 320, L = 50, R = 20, T = 14, B = 34;
   const maxT = Math.max(5, ...rows.map((x) => x.m.years)) * 1.05;
   const ys = rows.map((x) => x.m.y * 100).concat(bm.gsec.points.filter((p) => p.years <= maxT).map((p) => p.yield));

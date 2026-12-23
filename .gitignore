@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 .venv/
 data/.cache/
+
+# Private bond offer lists (Wint Wealth terms bar republishing)
+data/my_offers*
+data/.cache/

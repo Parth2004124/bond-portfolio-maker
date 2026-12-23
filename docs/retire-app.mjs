@@ -25,14 +25,11 @@ let highs, catalogue = [], readOn = "", bm = null;
 const recovery = () => Math.min(100, Math.max(0, Number($("rRecovery").value || 30)));
 function bondsById() { const m = {}; catalogue.map(P.bondFromRow).forEach((b) => (m[b.id] = b)); return m; }
 async function loadData() {
-  const [data, b] = await Promise.all([
-    fetch("catalogue.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()),
-    fetch("benchmarks.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()),
-  ]);
-  catalogue = Array.isArray(data) ? data : data.bonds;
-  readOn = Array.isArray(data) ? (catalogue[0]?.data_read_on || "") : data.read_on;
+  // Wint Wealth's terms bar automated collection and republishing, so this public page carries no Wint
+  // offer list; bonds come only from a file the user loads, read in this browser.
+  const b = await fetch("benchmarks.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
   bm = b; if (bm.scss) R.setScss(bm.scss);
-  $("fresh").textContent = `${catalogue.length} Wint bonds read ${dt(P.toDay(readOn))} · G-sec ${dt(P.toDay(bm.gsec.as_of))} · SCSS ${pct(R.SCSS.rate, 1)} (${R.SCSS.period})`;
+  $("fresh").textContent = `${catalogue.length ? catalogue.length + " bonds from your file" : "No bond offers loaded (entered privately)"} · G-sec ${dt(P.toDay(bm.gsec.as_of))} · SCSS ${pct(R.SCSS.rate, 1)} (${R.SCSS.period})`;
   $("rScssLabel").textContent = `Put up to ₹30 lakh per person aged 60+ in the Senior Citizens Savings Scheme (${pct(R.SCSS.rate, 1)}, government-backed, 5 years)`;
   if ($("tRate").value === "") $("tRate").value = (A.gsecAt(bm, 10) * 100).toFixed(2);
   if ($("fEqRet").value === "") $("fEqRet").value = bm.equity.cagr_5y_pct;
@@ -41,16 +38,15 @@ async function loadData() {
   $("fFdNote").textContent = `SBI senior, 5-10 years, ${dt(P.toDay(bm.fd.as_of))}`;
   drawSources(); drawTerm(); drawLifeNotes(); drawHuf();
 }
-$("refreshBtn").addEventListener("click", () => { $("refreshPanel").hidden = false; $("reloadMsg").textContent = ""; });
-$("closeRefresh").addEventListener("click", () => { $("refreshPanel").hidden = true; });
-$("reloadBtn").addEventListener("click", async () => {
-  const before = readOn + "|" + bm.gsec.as_of + "|" + R.SCSS.period;
-  try {
-    await loadData();
-    $("reloadMsg").textContent = before === readOn + "|" + bm.gsec.as_of + "|" + R.SCSS.period
-      ? "No newer data yet. The job may still be running; GitHub also takes a minute or two to publish the update."
-      : "Updated. Press Make the plan to use the new figures.";
-  } catch (e) { $("reloadMsg").textContent = "Couldn't reload: " + e.message; }
+function useCatalogue(data) {
+  catalogue = Array.isArray(data) ? data : (data.bonds || []);
+  readOn = Array.isArray(data) ? (catalogue[0]?.data_read_on || "") : (data.read_on || "");
+  $("fresh").textContent = `${catalogue.length ? catalogue.length + " bonds from your file" : "No bond offers loaded (entered privately)"} · G-sec ${dt(P.toDay(bm.gsec.as_of))} · SCSS ${pct(R.SCSS.rate, 1)} (${R.SCSS.period})`;
+  drawSources();
+}
+$("offerFile").addEventListener("change", async (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  try { useCatalogue(JSON.parse(await f.text())); } catch (e) { $("fresh").textContent = "Couldn't read that file: " + e.message; }
 });
 
 // =================== retirement income ===================
@@ -195,7 +191,7 @@ function rRender(res) {
   const head = q.dir === "need"
     ? `To pay <b>${rs(W)} a month after tax</b>${raise} for ${q.years} years, ${capNote}, the plan needs about <b>${lakh(total)}</b>${EF ? `: ${lakh(C)} to invest and a ${lakh(EF)} emergency fund kept aside first` : ""}.${gapLine}`
     : `<b>${lakh(q.capital)}</b> can pay about <b>${rs(W)} a month after tax</b>${raise} for ${q.years} years, ${capNote}${EF ? `, after keeping ${lakh(EF)} aside as an emergency fund` : ""}.`;
-  const buyLine = plan ? `Start with ${hold.length} Wint bond${hold.length > 1 ? "s" : ""} from ${issuers} issuer${issuers > 1 ? "s" : ""} rated ${q.floor} or better, ${lakh(plan.metrics.invested * scale)} in all at an average yield of ${pct(plan.metrics.wytm)} before tax${scssAmt ? `, and ${lakh(scssAmt)} in SCSS at ${pct(R.SCSS.rate, 1)}` : ""}. The planner prefers bonds that lock in today's yields for longer, because what the money earns after they mature is the biggest unknown.` : `Today's Wint list has no bonds rated ${q.floor} or better that fit, so this plan rests on SCSS and the assumed yield.`;
+  const buyLine = plan ? `Start with ${hold.length} Wint bond${hold.length > 1 ? "s" : ""} from ${issuers} issuer${issuers > 1 ? "s" : ""} rated ${q.floor} or better, ${lakh(plan.metrics.invested * scale)} in all at an average yield of ${pct(plan.metrics.wytm)} before tax${scssAmt ? `, and ${lakh(scssAmt)} in SCSS at ${pct(R.SCSS.rate, 1)}` : ""}. The planner prefers bonds that lock in today's yields for longer, because what the money earns after they mature is the biggest unknown.` : `No loaded bonds rated ${q.floor} or better fit (live offers are entered privately), so this plan rests on SCSS and the assumed yield.`;
   const idle = plan ? bondMoney - plan.metrics.invested * scale : 0;
   const idleLine = idle > bondMoney * 0.02 ? ` ${lakh(idle)} can't go into today's bonds within the spread limits, so the plan assumes it earns the reinvestment yield; raising the limits or the rating range would place it.` : "";
   const whoLine = { parents: "With the money gifted to your parents and held in their names, the interest is taxed as their income.", me: "With the money in your name, the interest is taxed at your slab.", huf: "With the money in an HUF, the interest is taxed as the HUF's income, with no rebate." }[q.who];
@@ -257,7 +253,7 @@ function rRender(res) {
     }).join("");
 
   // ----- what to buy -----
-  $("rBuyNote").textContent = plan ? `scaled to ${lakh(bondMoney)} of bond money; Wint's live offers on ${dt(P.toDay(readOn || P.iso(today)))}` : "";
+  $("rBuyNote").textContent = plan ? `scaled to ${lakh(bondMoney)} of bond money; the offer list you loaded` : "";
   $("rBuy").innerHTML = plan ? `<tr><th>Bond</th><th>Rating</th><th class=r>Amount</th><th class=r>Yield</th><th>Matures</th><th>Pays</th><th></th></tr>` +
     hold.map((h) => `<tr><td><b>${esc(h.issuer)}</b><div class="src">${h.isin ? esc(h.isin) : "ISIN not matched"}</div></td><td>${chip(h.rating)}</td><td class="r num">${rs(Math.round(h.amount * scale / 1000) * 1000)}</td>
       <td class="r num">${pct(h.ytm)}</td><td>${dt(h.maturity)}</td><td>${esc(h.frequency)}</td><td>${h.url ? `<a href="${esc(h.url)}" target="_blank" rel="noopener">Open on Wint</a>` : ""}</td></tr>`).join("")
@@ -286,7 +282,7 @@ function rRender(res) {
     `<b>Tax rules.</b> Worked out on ${P.taxYearLabel(P.taxYearOf(q.start))} rules for the whole period; budgets change them. Issuers deduct 10% TDS once their interest to one person passes ₹10,000 in a year; a person with no tax due can give the issuer a no-TDS declaration (Form 15H for seniors), otherwise the excess comes back as a refund after filing.`,
     sim.liquidityGap > 1 ? `<b>Cash in the early years.</b> Using the capital up means drawing on it before today's bonds mature: about ${lakh(sim.liquidityGap)} should be kept in short bonds or a liquid fund at the start.` : "",
     `<b>How it's calculated.</b> Yearly steps from ${dt(q.start)}. Money from maturing bonds is assumed reinvested from mid-year; income is treated as arriving evenly. For month-by-month timing of the first years, use the bond ladder planner.`,
-    `<b>Sources.</b> Bond yields, ratings and maturities: Wint Wealth's public pages, read ${dt(P.toDay(readOn || P.iso(today)))}. SCSS: <a href="${R.SCSS.urlRate}" target="_blank" rel="noopener">${pct(R.SCSS.rate, 1)} for ${esc(R.SCSS.period)}</a> (${esc(R.SCSS.announced)}), <a href="${R.SCSS.urlRules}" target="_blank" rel="noopener">₹30 lakh limit and 5-year term</a> (SBI). Default rates: CRISIL FY16-26 study; recovery: IIM Bangalore study for IBBI; G-sec yields: CCIL. All with dates on the Sources and method tab.`,
+    `<b>Sources.</b> Bond yields, ratings and maturities: the offer list you loaded (live offers are entered privately). SCSS: <a href="${R.SCSS.urlRate}" target="_blank" rel="noopener">${pct(R.SCSS.rate, 1)} for ${esc(R.SCSS.period)}</a> (${esc(R.SCSS.announced)}), <a href="${R.SCSS.urlRules}" target="_blank" rel="noopener">₹30 lakh limit and 5-year term</a> (SBI). Default rates: CRISIL FY16-26 study; recovery: IIM Bangalore study for IBBI; G-sec yields: CCIL. All with dates on the Sources and method tab.`,
   ].filter(Boolean);
   $("rRisks").innerHTML = `<ul class="risklist">${items.map((x) => `<li>${x}</li>`).join("")}</ul>`;
 
@@ -394,7 +390,7 @@ function drawHuf() {
 function drawSources() {
   const L = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${esc(t)}</a>`;
   const rows = [
-    ["Bond yields, ratings, maturities", `${catalogue.length} bonds`, L("https://www.wintwealth.com/bonds/", "Wint Wealth public bond pages"), dt(P.toDay(readOn)), "Refresh all data"],
+    ["Bond yields, ratings, maturities", `${catalogue.length} bonds`, "Your own offer list, loaded from a file and kept in this browser (this public page carries no Wint Wealth offer list)", readOn ? dt(P.toDay(readOn)) : "–", "Load my offer list"],
     ["Government bond curve", `10-year ${pct(A.gsecAt(bm, 10))}`, L(bm.gsec.url, "CCIL tenor-wise indicative yields"), dt(P.toDay(bm.gsec.as_of)), "Refresh all data"],
     ["SCSS rate", `${pct(R.SCSS.rate, 1)}, ${R.SCSS.period}`, L(R.SCSS.urlRate, R.SCSS.announced), dt(P.toDay(bm.scss?.checked_on || bm.gsec.as_of)), "Refresh all data (reset each quarter)"],
     ["SCSS limit and term", "₹30 lakh, 5 years", L(R.SCSS.urlRules, "SBI scheme page"), dt(P.toDay("2026-12-23")), "By hand when the rules change"],

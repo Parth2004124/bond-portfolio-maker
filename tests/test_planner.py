@@ -7,7 +7,13 @@ from bondmaker import tax as T
 from bondmaker.bonds import load_catalogue, schedule, flat_yield_check
 from bondmaker.optimiser import CashNeed, PlanInputs, build_plan
 
-CAT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "wint_catalogue_2026-12-22.csv")
+# Tests that need a bond list use the private offer file (data/my_offers.csv, not in git); they are skipped without it.
+CAT = os.environ.get("BOND_OFFERS_FILE", os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data", "my_offers.csv"))
+try:
+    import pytest
+    needs_offers = pytest.mark.skipif(not os.path.exists(CAT), reason="no private offer list")
+except ImportError:
+    needs_offers = lambda f: f
 START = date(2026, 12, 23)
 
 
@@ -24,6 +30,7 @@ def test_tax_old_regime():
     assert T.tax_year_of(date(2027, 3, 31)) == 2026 and T.tax_year_of(date(2027, 4, 1)) == 2027
 
 
+@needs_offers
 def test_schedules_reproduce_listed_yield():
     for b in load_catalogue(CAT):
         if b.ytm is None or not b.enabled:
@@ -53,6 +60,7 @@ def _check_plan(r, p):
     assert abs(p.capital - m["invested"] + inflow - m["final_cash"]) < 5, (p.capital - m["invested"] + inflow, m["final_cash"])
 
 
+@needs_offers
 def test_case_low_income_meets_needs():
     p = PlanInputs(capital=500_000, start=START, horizon=date(2028, 12, 31), min_position=10_000,
                    needs=[CashNeed(date(2027, 8, 1), 120_000), CashNeed(date(2028, 2, 1), 150_000),
@@ -64,6 +72,7 @@ def test_case_low_income_meets_needs():
     assert all(t["settle_at_filing"] <= 1 for t in r.tax_years)  # so any TDS comes back as a refund
 
 
+@needs_offers
 def test_case_high_slab_taxed():
     p = PlanInputs(capital=2_000_000, start=START, horizon=date(2029, 12, 31), other_income=2_500_000,
                    max_per_bond_pct=0.15, max_per_issuer_pct=0.20, min_bonds=6, min_position=25_000, cash_buffer=25_000,
@@ -75,6 +84,7 @@ def test_case_high_slab_taxed():
     assert all(abs(t["rate_used"] - 0.312) < 0.001 for t in r.tax_years)  # 30% + 4% cess
 
 
+@needs_offers
 def test_shortfall_is_reported_not_hidden():
     p = PlanInputs(capital=500_000, start=START, horizon=date(2028, 6, 30), min_position=10_000,
                    needs=[CashNeed(date(2027, 2, 1), 450_000), CashNeed(date(2028, 6, 1), 150_000)])
@@ -83,6 +93,7 @@ def test_shortfall_is_reported_not_hidden():
     assert any("could not all be met" in w for w in r.warnings)
 
 
+@needs_offers
 def test_rating_floor_excludes_unverified():
     p = PlanInputs(capital=1_000_000, start=START, horizon=date(2029, 12, 31), min_rating="A",
                    allow_unverified_rating=False)
@@ -90,6 +101,7 @@ def test_rating_floor_excludes_unverified():
     assert r.holdings == []  # every listing card is unrated in the public data
 
 
+@needs_offers
 def test_simple_two_inputs():
     from bondmaker.simple import simple_plan, simple_inputs
     r = simple_plan(500_000, [("2027-08-01", 120_000), ("2028-12-31", None)], catalogue_path=CAT, start=START)
@@ -104,6 +116,7 @@ def test_simple_two_inputs():
         pass
 
 
+@needs_offers
 def test_payout_modes():
     from bondmaker.simple import simple_plan
     # fixed monthly payout plus a repayment date
