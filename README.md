@@ -8,7 +8,7 @@ It only plans. It does not sign in to Wint Wealth, place orders or move money.
 
 ## Web page
 
-Open **https://parth2004124.github.io/bond-portfolio-maker/** on a phone or laptop. It runs
+Open **https://parth2004124.github.io/bond-portfolio-maker/** on a phone or laptop (it forwards to `docs/`). It runs
 the same model in the browser (HiGHS compiled to WebAssembly, in `docs/`), so nothing is
 sent to a server. In testing on five cases it gave the same plans as the Python version
 below, to the rupee.
