@@ -45,6 +45,22 @@ function sync() {
 }
 document.querySelectorAll("input[name=freq], input[name=risk], #wantRepay").forEach((e) => e.addEventListener("change", sync));
 sync();
+let limitsTouched = false;
+["maxBond", "maxIssuer"].forEach((id) => $(id).addEventListener("input", () => { limitsTouched = true; limitHints(); }));
+function limitHints() {
+  const c = Number($("capital").value) || 0;
+  $("maxBondHint").textContent = "= " + rs(c * Number($("maxBond").value) / 100);
+  $("maxIssuerHint").textContent = "= " + rs(c * Number($("maxIssuer").value) / 100);
+}
+function applyDefaultLimits() {
+  if (!limitsTouched) {
+    const d = P.defaultLimits(Number($("capital").value) || 0);
+    $("maxBond").value = Math.round(d.maxBond * 100); $("maxIssuer").value = Math.round(d.maxIssuer * 100);
+  }
+  limitHints();
+}
+$("capital").addEventListener("input", applyDefaultLimits);
+applyDefaultLimits();
 
 // ---------- data ----------
 let highs, catalogue = [], readOn = "", lastMonths = [];
@@ -124,8 +140,7 @@ function render(r) {
   if (regular.length) lines.push(`You receive <b>${rs(regular[0].amount)}</b> every ${per} after tax, ${regular.length} times, from ${dt(regular[0].when)} to ${dt(regular[regular.length - 1].when)}.`);
   if (m.levelCount) lines.push(`You can take <b>${rs(m.levelPayment)}</b> every ${per} after tax, ${m.levelCount} times, and still get your ${rs(p.capital)} back.`);
   lines.push(`On <b>${dt(p.horizon)}</b> you get back <b>${rs(m.finalCash)}</b> after tax.`);
-  if (p.capital - m.invested > 1) lines.push(`${rs(p.capital - m.invested)} stays in cash to cover the early payouts.`);
-  $("story").innerHTML = lines.map((l) => `<p>${l}</p>`).join("");
+  $("story").innerHTML = lines.map((l) => `<p>${l}</p>`).join("") + (r.explain || []).map((l) => `<p class="why">${esc(l)}</p>`).join("");
   $("notes").innerHTML = r.warnings.map((w) => `<div class="note">${esc(w)}</div>`).join("");
   $("buyNote").textContent = `prices and yields as read ${dt(P.toDay(readOn))}`;
 

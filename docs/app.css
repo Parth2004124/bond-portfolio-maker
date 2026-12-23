@@ -108,3 +108,4 @@ button.refresh { background: #e8c27a; color: #14324f; border: 0; border-radius: 
 .refresh-panel { margin: 16px 20px 0; }
 .refresh-panel ol { margin: 6px 0 12px; padding-left: 20px; font-size: .9rem; }
 .refresh-panel li { margin: 4px 0; }
+.story p.why { font: .9rem/1.5 var(--sans); color: #4a4f57; background: #f1efe8; border-left: 3px solid #14324f; padding: 6px 10px; margin: 6px 0; border-radius: 0 4px 4px 0; }

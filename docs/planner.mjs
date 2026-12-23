@@ -128,6 +128,13 @@ export function schedule(b, settle) {
 }
 
 // ---------- plan inputs from what you want back ----------
+// Looser spread limits for small amounts, where a few lots fill a 25% cap.
+export function defaultLimits(capital) {
+  if (capital < 200000) return { maxBond: 0.5, maxIssuer: 0.6 };
+  if (capital < 1000000) return { maxBond: 0.35, maxIssuer: 0.4 };
+  return { maxBond: 0.25, maxIssuer: 0.3 };
+}
+
 export function simpleInputs({ capital, start, payout = null, payoutFrequency = "monthly", repayDate = null, payback = [],
   regime = "new", age = "below_60", otherIncome = 0, maxBond = 0.25, maxIssuer = 0.30, minPosition = null,
   cashRate = 0.03, minRating = null, allowUnverified = true, defaultHorizon }) {
@@ -312,9 +319,35 @@ export function buildPlan(highs, bonds, p, maxIter = 6) {
     xirr: shortfall < 1 ? xirr(flows) : null, taxDue: taxYears.reduce((a, t) => a + t.taxDue, 0), tds: taxYears.reduce((a, t) => a + t.tds, 0),
   };
   if (shortfall > 1) warnings.push(`The payouts can't all be met: short by Rs ${Math.round(shortfall).toLocaleString("en-IN")}. Lower the payout, add capital or move the date later.`);
-  if (holdings.length && invested < 0.9 * p.capital && shortfall < 1 && !levelDates.length)
-    warnings.push(`Only a few bonds mature by ${iso(p.horizon)}, and the 25% limit per bond keeps Rs ${Math.round(p.capital - invested).toLocaleString("en-IN")} in cash.`);
+  // ---------- why money is sitting in cash ----------
+  const explain = [];
+  const inr = (x) => "₹" + Math.round(x).toLocaleString("en-IN");
+  const dmy = (n) => fromDay(n).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const idle = p.capital - invested;
+  if (idle > Math.max(500, 0.01 * p.capital)) {
+    const capI = p.maxIssuer ? p.maxIssuer * p.capital : Infinity;
+    const issAmt = {}; elig.forEach((b, i) => (issAmt[b.issuer] = (issAmt[b.issuer] || 0) + amt[i]));
+    const blocked = (b, i) => amt[i] + b.lot > capBond + 1 || issAmt[b.issuer] + b.lot > capI + 1 || (amt[i] === 0 && minTicket[i] > idle + 1);
+    const rated = p.minRating && p.minRating !== "D" ? `rated ${p.minRating} or better ` : "";
+    const scope = `${rated}mature${elig.length === 1 ? "s" : ""} by ${dmy(p.horizon)}`;
+    if (!elig.length) explain.push(`${inr(idle)} stays in cash because no Wint bond ${rated}matures by ${dmy(p.horizon)}.`);
+    else if (elig.every(blocked)) {
+      const lim = [`${Math.round((p.maxBond || 1) * 100)}% (${inr(capBond)}) in one bond`];
+      if (p.maxIssuer && p.maxIssuer < 1) lim.push(`${Math.round(p.maxIssuer * 100)}% (${inr(capI)}) with one issuer`);
+      explain.push(`${inr(idle)} stays in cash because only ${elig.length} bond${elig.length === 1 ? "" : "s"} ${scope}, and your limits allow at most ${lim.join(" and ")}. Raise the limits, pick a later date or a lower rating level to invest it.`);
+    } else {
+      const firstIn = events.find((e, k) => k > 0 && e.interest + e.principal > 1);
+      const earlyOut = events.filter((e) => e.out > 0 && (!firstIn || e.date < firstIn.date)).reduce((a, e) => a + e.out, 0);
+      if (earlyOut > 0 && firstIn) explain.push(`${inr(idle)} stays in cash to pay you until the first bond payment arrives on ${dmy(firstIn.date)}${idle > earlyOut * 1.5 ? ", and because buying a further lot wouldn't add to what you get back" : ""}.`);
+      else explain.push(`${inr(idle)} stays in cash because buying a further lot of the bonds still open within your limits wouldn't add to what you get back by ${dmy(p.horizon)} after tax.`);
+    }
+  }
+  const early = holdings.filter((h) => p.horizon - h.maturity > 60).sort((a, b) => b.amount * (p.horizon - b.maturity) - a.amount * (p.horizon - a.maturity));
+  if (early.length) {
+    const h = early[0];
+    explain.push(`${inr(h.amount)} in ${h.issuer} comes back on ${dmy(h.maturity)} and then waits in cash at ${(p.cashRate * 100).toFixed(1)}% until ${dmy(p.horizon)}, because the planner doesn't reinvest it.`);
+  }
   if (holdings.some((h) => /^UNVERIFIED/i.test(h.rating))) warnings.push("Some chosen bonds have no verified rating. Check each one's rating on its Wint Wealth listing before investing.");
   if (holdings.some((h) => h.assumptions.includes("par proxy"))) warnings.push("For listing-card bonds, payouts are modelled as monthly interest at the listed YTM with principal at maturity. Check the real payout schedule on each listing.");
-  return { status, holdings, events, taxYears, metrics, warnings, inputs: p, excluded, iterations: it + 1 };
+  return { status, holdings, events, taxYears, metrics, warnings, explain, inputs: p, excluded, iterations: it + 1 };
 }

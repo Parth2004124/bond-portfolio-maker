@@ -57,8 +57,14 @@
     </div>
     <div class="risk-note" id="riskNote"></div>
 
+    <label class="f">Spread across bonds <span class="hint">100% lets one bond take everything</span></label>
+    <div class="two">
+      <div><label class="f" for="maxBond" style="margin-top:0">Max in one bond %</label><input id="maxBond" type="number" min="5" max="100" step="5" value="50"><div class="risk-note" id="maxBondHint"></div></div>
+      <div><label class="f" for="maxIssuer" style="margin-top:0">Max with one issuer %</label><input id="maxIssuer" type="number" min="5" max="100" step="5" value="60"><div class="risk-note" id="maxIssuerHint"></div></div>
+    </div>
+
     <details class="more">
-      <summary>Tax and limits</summary>
+      <summary>Tax and more</summary>
       <div class="two">
         <div><label class="f" for="regime">Tax regime</label><select id="regime"><option value="new">New</option><option value="old">Old</option></select></div>
         <div><label class="f" for="age">Age (old regime)</label><select id="age"><option value="below_60">Below 60</option><option value="60_to_80">60 to 80</option><option value="above_80">Above 80</option></select></div>
@@ -66,8 +72,6 @@
       <label class="f" for="other">Other taxable income a year (Rs) <span class="hint">salary etc., after deductions</span></label>
       <input id="other" type="number" min="0" step="10000" value="0" inputmode="numeric">
       <div class="two">
-        <div><label class="f" for="maxBond">Max in one bond %</label><input id="maxBond" type="number" min="5" max="100" value="25"></div>
-        <div><label class="f" for="maxIssuer">Max per issuer %</label><input id="maxIssuer" type="number" min="5" max="100" value="30"></div>
         <div><label class="f" for="minPos">Smallest position (Rs)</label><input id="minPos" type="number" min="1000" step="1000" placeholder="Automatic"></div>
         <div><label class="f" for="cashRate">Idle cash earns %</label><input id="cashRate" type="number" min="0" max="10" step="0.25" value="3"></div>
       </div>
