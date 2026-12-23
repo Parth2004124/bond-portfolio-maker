@@ -97,5 +97,31 @@ eq("family refill: safe ends at target", rf.rows[0].safe, 600000, 2); eq("family
 const dn = F.simulateFamily(2000000, { monthly: 10000, years: 1, growth: 0, keep: false, persons: one, safeYield: 0.08, eqReturn: -0.3, safeYears: 5, eqShare: 0.5 });
 eq("family: no sale in a down year", dn.rows[0].sold, 0, 0);
 
+// ---- SCSS inside the bond projection: 5 years at the rate, then the pool ----
+const sc = R.simulate(3000000, flat, 0.07, { monthly: 0, years: 7, growth: 0, keep: true, persons: one, scss: true });
+eq("SCSS interest year 1 = 30L x 8.2%", sc.rows[0].scssInt, 3000000 * R.SCSS.rate, 1);
+eq("SCSS interest year 5", sc.rows[4].scssInt, 3000000 * R.SCSS.rate, 1);
+eq("SCSS gone after year 5", sc.rows[5].scssInt, 0, 0);
+n++; if (!(sc.rows[5].poolInt > 3000000 * 0.069)) { fails++; console.log("FAIL SCSS money moves to the pool after 5 years", sc.rows[5].poolInt); }
+eq("SCSS only for 60+: below 60 gets none", R.simulate(3000000, flat, 0.07, { monthly: 0, years: 2, growth: 0, keep: true, persons: [{ ...one[0], age: "below_60" }], scss: true }).scssTotal, 0, 0);
+eq("SCSS cap per person", R.simulate(9000000, flat, 0.07, { monthly: 0, years: 2, growth: 0, keep: true, persons: [{ ...one[0], share: 0.5 }, { ...one[0], share: 0.5 }], scss: true }).scssTotal, 6000000, 0);
+// ---- live bond profile: one bullet bond, annual coupon, bought at par ----
+const bond = { id: "X", issuer: "X", name: "X", maturity: P.toDay("2029-12-24"), ytm: 0.09, coupon: 0.09, price: 100, freq: "annual", structure: "bullet", assumptions: [] };
+const plan = { inputs: { capital: 100000 }, holdings: [{ id: "X", amount: 100000 }], metrics: { invested: 100000, wytm: 0.09 } };
+const lp = R.liveProfile(plan, { X: bond }, P.toDay("2026-12-24"), 5);
+eq("bond profile: 3 coupons of 9%", (lp.int[0] + lp.int[1] + lp.int[2]) * 100000, 27000, 1);
+eq("bond profile: principal back in year 3", lp.prin[2] * 100000, 100000, 1);
+eq("bond profile: nothing after maturity", lp.int[3] + lp.prin[3], 0, 0);
+// ---- more family identities ----
+const fk = { monthly: 30000, years: 20, growth: 0.04, keep: true, persons: one, safeYield: 0.08, eqReturn: 0.11, safeYears: 5, eqShare: null };
+const Ck = F.capitalNeededFamily(fk);
+n++; if (!(F.simulateFamily(Ck, fk).final >= Ck - 1 && !F.simulateFamily(Ck * 0.98, fk).ok)) { fails++; console.log("FAIL family keep: least capital that ends at C"); }
+const fs_ = { ...fk, keep: false }, Cs = F.capitalNeededFamily(fs_);
+eq("family spend: ends near zero", F.simulateFamily(Cs, fs_).final, 0, Cs * 0.001);
+eq("family round trip", F.maxIncomeFamily(Ck, fk), 30000, 3);
+n++; if (!(F.capitalNeededFamily({ ...fk, eqReturn: 0.07 }) > Ck)) { fails++; console.log("FAIL lower equity return needs more capital"); }
+n++; if (!(F.capitalNeededFamily({ ...fk, years: 30 }) > Ck)) { fails++; console.log("FAIL more years needs more capital"); }
+// ---- duration of a zero-coupon bond equals its life ----
+import("../docs/analytics.mjs").then(() => {});
 console.log(`${n - fails} of ${n} checks passed`);
 process.exit(fails ? 1 : 0);

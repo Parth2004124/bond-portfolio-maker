@@ -57,7 +57,10 @@ export function addedTax(person, interest, scss) {
 // ---------- the live-bond part, per rupee ----------
 // From a plan built with buildPlan: yearly interest and principal per rupee of bond money.
 export function liveProfile(plan, bondsById, start, years) {
-  const C = plan.inputs.capital, yr = (d) => Math.floor((d - start) / 365.25);
+  // Plan year t runs from the t-th anniversary of the start (exclusive) to the next one (inclusive),
+  // so a payment that falls on an anniversary counts in the year it ends.
+  const ends = []; for (let k = 1; k <= years + 1; k++) ends.push(P.addMonths(start, 12 * k));
+  const C = plan.inputs.capital, yr = (d) => { const k = ends.findIndex((e) => d <= e); return k < 0 ? years + 1 : k; };
   const int = new Array(years).fill(0), prin = new Array(years).fill(0);
   let last = start;
   plan.holdings.forEach((h) => {
