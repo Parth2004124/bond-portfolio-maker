@@ -35,8 +35,8 @@ function slabTax(inc, slabs) {
   for (const [hi, r] of slabs) { if (inc > lo) tax += (Math.min(inc, hi) - lo) * r; lo = hi; }
   return tax;
 }
-export function incomeTax(inc, regime = "new", age = "below_60") {
-  inc = Math.max(0, inc);
+// Tax before surcharge and cess, after the rebate for resident individuals (section 156).
+function baseTax(inc, regime, age) {
   let tax;
   if (regime === "new") {
     tax = slabTax(inc, NEW_SLABS);
@@ -45,7 +45,24 @@ export function incomeTax(inc, regime = "new", age = "below_60") {
     tax = slabTax(inc, OLD_SLABS[age]);
     if (inc <= 500000) tax = Math.max(0, tax - 12500);
   }
-  return tax * (1 + CESS);
+  return tax;
+}
+// Surcharge on income over Rs 50 lakh, with marginal relief at each threshold; the new regime stops at 25%.
+const SURCHARGE = { new: [[5000000, 0.10], [10000000, 0.15], [20000000, 0.25]], old: [[5000000, 0.10], [10000000, 0.15], [20000000, 0.25], [50000000, 0.37]] };
+export function taxWithSurcharge(inc, base) {
+  // base(x) gives tax before surcharge on income x
+  const tiers = SURCHARGE[base.regime];
+  const t = base(inc);
+  let k = -1; tiers.forEach(([th], i) => { if (inc > th) k = i; });
+  if (k < 0) return t;
+  const [th, rate] = tiers[k];
+  const prevRate = k > 0 ? tiers[k - 1][1] : 0;
+  return Math.min(t * (1 + rate), base(th) * (1 + prevRate) + (inc - th));
+}
+export function incomeTax(inc, regime = "new", age = "below_60") {
+  inc = Math.max(0, inc);
+  const base = (x) => baseTax(x, regime, age); base.regime = regime;
+  return taxWithSurcharge(inc, base) * (1 + CESS);
 }
 export function incrementalRate(other, extra, regime, age) {
   const e = extra > 0 ? extra : 1000;

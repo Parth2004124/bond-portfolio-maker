@@ -4,12 +4,17 @@
 // Annual model: each plan year runs 12 months from the start date. Plans only; never invests.
 import * as P from "./planner.mjs";
 
+// Filled from benchmarks.json (refreshed with the bond data); these are the values as of 23 Dec 2026.
 export const SCSS = {
-  rate: 0.082, cap: 3000000, years: 5, minAge: 60,
-  asOf: "2026-09-30", note: "Rate for Oct-Dec 2026, announced by the Ministry of Finance on 30 Sep 2026; it is fixed for the 5-year term at opening.",
+  rate: 0.082, cap: 3000000, years: 5, minAge: 60, period: "Oct to Dec 2026", announced: "Ministry of Finance, 30 Sep 2026",
   urlRate: "https://studycafe.in/government-keeps-small-savings-interest-rates-unchanged-for-october-december-quarter-of-fy-2026-27-427244.html",
   urlRules: "https://sbi.bank.in/web/personal-banking/investments-deposits/govt-schemes/senior-citizens-savings-scheme",
 };
+export function setScss(x) {
+  if (x.rate_pct) SCSS.rate = x.rate_pct / 100;
+  ["period", "announced", "urlRate", "urlRules", "checked_on"].forEach((k) => { if (x[k]) SCSS[k] = x[k]; });
+  if (x.cap) SCSS.cap = x.cap;
+}
 export const STD_DED = { new: 75000, old: 50000 };   // on pension, which is taxed as salary
 export const TTB_CAP = 50000;                         // old regime, seniors, bank/post office deposit interest only
 
@@ -21,9 +26,18 @@ export function retirementLimits(capital) {
   return { maxBond: 0.15, maxIssuer: 0.2 };
 }
 
-// ---------- tax for one person ----------
+// ---------- tax for one person, or an HUF ----------
+// An HUF gets no rebate (section 156 of the Income-tax Act, 2025 is for resident individuals only).
+const NEW_SLABS = [[400000, 0], [800000, 0.05], [1200000, 0.10], [1600000, 0.15], [2000000, 0.20], [2400000, 0.25], [Infinity, 0.30]];
+const OLD_HUF = [[250000, 0], [500000, 0.05], [1000000, 0.20], [Infinity, 0.30]];
+const slab = (inc, sl) => { let t = 0, lo = 0; for (const [hi, r] of sl) { if (inc > lo) t += (Math.min(inc, hi) - lo) * r; lo = hi; } return t; };
+function hufTax(inc, regime) {
+  const base = (x) => slab(Math.max(0, x), regime === "new" ? NEW_SLABS : OLD_HUF); base.regime = regime;
+  return P.taxWithSurcharge(Math.max(0, inc), base) * (1 + P.CESS);
+}
 // interest: bond and other taxable interest; scss: SCSS interest (counts for 80TTB in the old regime).
 function taxFor(person, interest, scss, regime) {
+  if (person.kind === "huf") return hufTax((person.other || 0) + interest + scss - (regime === "old" ? person.deductions || 0 : 0), regime);
   const pension = person.pension || 0;
   let inc = Math.max(0, pension - Math.min(pension, STD_DED[regime])) + (person.other || 0) + interest + scss;
   if (regime === "old") {
@@ -61,7 +75,7 @@ export function liveProfile(plan, bondsById, start, years) {
 // r: reinvestment yield; cfg: {monthly, years, growth, keep, persons:[{age,pension,other,deductions,share}], scss}
 export function simulate(C, live, r, cfg) {
   const N = cfg.years, persons = cfg.persons;
-  const scssEach = persons.map((p) => (cfg.scss && p.age !== "below_60" ? Math.min(SCSS.cap, p.share * C) : 0));
+  const scssEach = persons.map((p) => (cfg.scss && p.kind !== "huf" && p.age !== "below_60" ? Math.min(SCSS.cap, p.share * C) : 0));
   const scssTotal = scssEach.reduce((a, b) => a + b, 0);
   const B = C - scssTotal;                         // money for bonds and the reinvested pool
   let bondsLeft = B * live.invested;               // principal still in live bonds
@@ -106,4 +120,20 @@ export function maxIncome(C, live, r, cfg) {
   let lo = 0, hi = Math.max(1, C);
   for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (simulate(C, live, r, { ...cfg, monthly: m }).ok) lo = m; else hi = m; }
   return lo;
+}
+
+// ---------- term life cover ----------
+// Needs method: today's value of the support your dependants would lose, growing with inflation and
+// discounted at a safe rate, plus debts and goals, minus money already set aside and existing cover.
+// Income method (human life value): today's value of what you would earn and pass on, to retirement.
+export function pvGrowing(amount, years, growth, rate) {
+  if (years <= 0) return 0;
+  if (Math.abs(rate - growth) < 1e-9) return amount * years / (1 + rate);
+  return amount * (1 - ((1 + growth) / (1 + rate)) ** years) / (rate - growth);
+}
+export function termCover(x) {
+  const support = pvGrowing(x.support, x.supportYears, x.inflation, x.rate);
+  const needs = Math.max(0, support + x.debts + x.goals - x.assets - x.existing);
+  const hlv = pvGrowing(Math.max(0, x.income * (1 - x.ownShare)), x.workYears, x.incomeGrowth, x.rate);
+  return { support, needs, hlv: Math.max(0, hlv - x.existing), hlvGross: hlv };
 }

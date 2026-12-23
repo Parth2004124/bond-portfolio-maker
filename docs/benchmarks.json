@@ -1,38 +1,146 @@
 {
-  "gsec": {
-    "source": "CCIL, tenor-wise indicative yields (G-Sec YTM; T-Bill primary market cut-offs)",
-    "url": "https://www.ccilindia.com/en/web/ccil/tenorwise-indicative-yields",
-    "as_of": "2026-12-23",
-    "note": "Each G-Sec point is placed at the middle of CCIL's tenor bucket; yields between points are interpolated linearly.",
-    "points": [
-      {"years": 0.25, "yield": 6.1077, "label": "91-day T-Bill"},
-      {"years": 0.5, "yield": 6.64, "label": "182-day T-Bill"},
-      {"years": 1.0, "yield": 6.73, "label": "364-day T-Bill"},
-      {"years": 1.5, "yield": 6.7165, "label": "7.06% GS 2028 (1-2Y bucket)"},
-      {"years": 4.5, "yield": 7.1394, "label": "6.53% GS 2031 (4-5Y bucket)"},
-      {"years": 9.5, "yield": 7.262, "label": "6.94% GS 2036 (9-10Y bucket)"},
-      {"years": 14.0, "yield": 7.4048, "label": "7.06% GS 2041 (13-15Y bucket)"},
-      {"years": 29.0, "yield": 7.6998, "label": "7.24% GS 2055 (28-30Y bucket)"}
-    ]
-  },
-  "default_rates": {
-    "source": "CRISIL Ratings, Default and rating transition study up to fiscal 2026, Table 1: average cumulative default rates, long-term ratings, monthly static pools FY16-FY26",
-    "url": "https://www.crisilratings.com/content/dam/crisil/our-analysis/publications/default-study/crisil-ratings-annual-default-and-ratings-transition-study-fy-2026.pdf",
-    "note": "CRISIL's rates are applied to ratings from every agency (CARE, ICRA, India Ratings, Acuite, Infomerics), which is an assumption. Beyond three years the three-year rate is extended in proportion to time.",
-    "cdr_pct": {
-      "AAA": [0.00, 0.00, 0.00],
-      "AA":  [0.02, 0.07, 0.14],
-      "A":   [0.07, 0.33, 0.58],
-      "BBB": [0.43, 1.15, 1.97],
-      "BB":  [2.80, 5.98, 9.70],
-      "B":   [8.60, 17.68, 27.28],
-      "C":   [24.84, 42.71, 56.05]
-    }
-  },
-  "recovery": {
-    "source": "IIM Bangalore study for IBBI, 'Behavioral Impact of IBC' (22 May 2025): financial creditors realised on average 30.09% of admitted claims across 633 resolved cases, as of September 2024",
-    "url": "https://ibbi.gov.in/uploads/whatsnew/1af62766c26f90a284c1fa996faa6e97.pdf",
-    "default_recovery_pct": 30,
-    "note": "This is an all-creditor average under the IBC; secured debenture holders may recover more. You can change it."
+ "gsec": {
+  "source": "CCIL, tenor-wise indicative yields (G-Sec YTM; T-Bill primary market cut-offs)",
+  "url": "https://www.ccilindia.com/en/web/ccil/tenorwise-indicative-yields",
+  "as_of": "2026-12-23",
+  "note": "Each G-Sec point is placed at the middle of CCIL's tenor bucket; yields between points are interpolated linearly.",
+  "points": [
+   {
+    "years": 0.25,
+    "yield": 6.1077,
+    "label": "91-day T-Bill"
+   },
+   {
+    "years": 0.5,
+    "yield": 6.64,
+    "label": "182-day T-Bill"
+   },
+   {
+    "years": 1.0,
+    "yield": 6.73,
+    "label": "364-day T-Bill"
+   },
+   {
+    "years": 1.5,
+    "yield": 6.7165,
+    "label": "7.06% GS 2028 (1-2Y bucket)"
+   },
+   {
+    "years": 4.5,
+    "yield": 7.1394,
+    "label": "6.53% GS 2031 (4-5Y bucket)"
+   },
+   {
+    "years": 9.5,
+    "yield": 7.262,
+    "label": "6.94% GS 2036 (9-10Y bucket)"
+   },
+   {
+    "years": 14.0,
+    "yield": 7.4048,
+    "label": "7.06% GS 2041 (13-15Y bucket)"
+   },
+   {
+    "years": 29.0,
+    "yield": 7.6998,
+    "label": "7.24% GS 2055 (28-30Y bucket)"
+   }
+  ],
+  "checked_on": "2026-12-23"
+ },
+ "default_rates": {
+  "source": "CRISIL Ratings, Default and rating transition study up to fiscal 2026, Table 1: average cumulative default rates, long-term ratings, monthly static pools FY16-FY26",
+  "url": "https://www.crisilratings.com/content/dam/crisil/our-analysis/publications/default-study/crisil-ratings-annual-default-and-ratings-transition-study-fy-2026.pdf",
+  "note": "CRISIL's rates are applied to ratings from every agency (CARE, ICRA, India Ratings, Acuite, Infomerics), which is an assumption. Beyond three years the three-year rate is extended in proportion to time.",
+  "cdr_pct": {
+   "AAA": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "AA": [
+    0.02,
+    0.07,
+    0.14
+   ],
+   "A": [
+    0.07,
+    0.33,
+    0.58
+   ],
+   "BBB": [
+    0.43,
+    1.15,
+    1.97
+   ],
+   "BB": [
+    2.8,
+    5.98,
+    9.7
+   ],
+   "B": [
+    8.6,
+    17.68,
+    27.28
+   ],
+   "C": [
+    24.84,
+    42.71,
+    56.05
+   ]
   }
+ },
+ "recovery": {
+  "source": "IIM Bangalore study for IBBI, 'Behavioral Impact of IBC' (22 May 2025): financial creditors realised on average 30.09% of admitted claims across 633 resolved cases, as of September 2024",
+  "url": "https://ibbi.gov.in/uploads/whatsnew/1af62766c26f90a284c1fa996faa6e97.pdf",
+  "default_recovery_pct": 30,
+  "note": "This is an all-creditor average under the IBC; secured debenture holders may recover more. You can change it."
+ },
+ "scss": {
+  "rate_pct": 8.2,
+  "cap": 3000000,
+  "period": "Oct to Dec 2026",
+  "announced": "Government of India memorandum of 30.09.2026, as listed by Indian Bank",
+  "urlRate": "https://indianbank.bank.in/en/interest-rates-for-small-savings-schemes",
+  "urlRules": "https://sbi.bank.in/web/personal-banking/investments-deposits/govt-schemes/senior-citizens-savings-scheme",
+  "checked_on": "2026-12-23",
+  "note": "The rate is reset each quarter and fixed for the 5-year term of a deposit opened in that quarter."
+ },
+ "inflation_target": {
+  "pct": 4,
+  "band": "2 to 6%",
+  "period": "Apr 2026 to Mar 2031",
+  "url": "https://www.businesstoday.in/latest/economy/story/govt-retains-inflation-target-at-4-with-2-6-band-for-next-five-years-522390-2026-03-25",
+  "checked_on": "2026-12-23"
+ },
+ "tax_rules": {
+  "year": "2026-27",
+  "law": "Income-tax Act, 2025 as amended by the Finance Act, 2026",
+  "checked_on": "2026-12-23",
+  "note": "Slabs, rebate (section 156), gifts (section 92) and clubbing (section 99). These change only with a Budget, so they are checked by hand after each one."
+ },
+ "fd": {
+  "rate_pct": 7.05,
+  "label": "SBI, senior citizens, 5 to 10 years (includes the 0.50% We-care premium)",
+  "url": "https://sbi.co.in/web/interest-rates/deposit-rates/retail-domestic-term-deposits",
+  "as_of": "2026-12-15",
+  "checked_on": "2026-12-23",
+  "note": "Unchanged in SBI's 15 Dec 2026 revision; deposits below Rs 3 crore."
+ },
+ "equity": {
+  "index": "Nifty 50 TRI",
+  "cagr_5y_pct": 12.57,
+  "cagr_since_inception_pct": 15.7,
+  "as_of": "2026-11-30",
+  "url": "https://archives.nseindia.com/content/indices/ind_nifty50.pdf",
+  "checked_on": "2026-12-23",
+  "note": "Total return (dividends reinvested), before fund costs. Past returns, not a forecast."
+ },
+ "ltcg": {
+  "rate_pct": 12.5,
+  "exempt": 125000,
+  "stcg_pct": 20,
+  "law": "sections 196 and 198, Income-tax Act, 2025",
+  "url": "https://studycafe.in/overview-of-new-capital-gains-tax-structure-under-income-tax-act-2025-416536.html"
+ }
 }

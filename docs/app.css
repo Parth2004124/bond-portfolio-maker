@@ -124,3 +124,11 @@ fieldset.person legend { font: 600 .78rem var(--sans); color: var(--muted); padd
 .risklist { margin: 0; padding-left: 18px; font-size: .92rem; line-height: 1.55; }
 .risklist li { margin: 6px 0; }
 .risklist b { color: var(--navy); }
+.layout2 { display: grid; grid-template-columns: 420px 1fr; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .layout2 { grid-template-columns: 1fr; } }
+.guide h3 { margin-top: 16px; }
+.guide p, .guide li { font-size: .92rem; line-height: 1.6; }
+.guide .interp { color: #6b5a2e; background: var(--warn-bg); border-left: 3px solid var(--warn-line); padding: 6px 10px; border-radius: 0 4px 4px 0; }
+.bigfig { font: 600 1.6rem var(--serif); color: var(--navy); }
+nav.tabs a.tablink { margin-left: auto; color: #fff; opacity: .9; font-size: .88rem; padding: 10px 4px; text-decoration: none; border-bottom: 2px solid transparent; }
+nav.tabs a.tablink:hover { opacity: 1; border-bottom-color: #fff; }
