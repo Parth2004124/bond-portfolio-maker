@@ -22,6 +22,7 @@
   <div class="wrap"><nav class="tabs" id="tabs">
     <button data-tab="plan" class="on">Plan</button>
     <button data-tab="bonds">Live bonds</button>
+    <button data-tab="market">Yield curve and credit</button>
     <button data-tab="method">How it works</button>
   </nav></div>
 </header>
@@ -76,6 +77,8 @@
         <div><label class="f" for="cashRate">Idle cash earns %</label><input id="cashRate" type="number" min="0" max="10" step="0.25" value="3"></div>
       </div>
       <label class="f" for="start">Buy on</label><input id="start" type="date">
+      <label class="f" for="recovery">Recovery if an issuer defaults % <span class="hint">IBC average ≈ 30%</span></label>
+      <input id="recovery" type="number" min="0" max="100" step="5" value="30">
       <div class="check"><input id="incUnrated" type="checkbox"><label for="incUnrated">Include bonds with no rating found</label></div>
     </details>
 
@@ -124,6 +127,22 @@
       </div>
 
       <section class="block">
+        <h2>Risk and return of this plan <small>duration and credit, from each bond's own cash flows</small></h2>
+        <div class="kpis kpis6" id="riskKpis"></div>
+        <div class="card scroll" style="margin-top:10px"><table class="t" id="riskTable"></table></div>
+        <p class="why" id="riskWhy"></p>
+      </section>
+
+      <section class="block">
+        <h2>Tax planning <small>same plan under each regime, and what each bond yields after your tax</small></h2>
+        <div class="grid2">
+          <div class="card scroll"><table class="t" id="regimeTable"></table></div>
+          <div class="card scroll"><table class="t" id="postTax"></table></div>
+        </div>
+        <p class="why" id="taxWhy"></p>
+      </section>
+
+      <section class="block">
         <h2>Tax by year <small>new regime rebate and 10% TDS counted</small></h2>
         <div class="card scroll"><table class="t" id="tax"></table></div>
       </section>
@@ -161,6 +180,20 @@
       <select id="fSrc"><option value="">Both lists</option><option value="wint_own">Bonds by Wint Wealth</option><option value="wint_curated">Curated by Wint Wealth</option></select>
     </div>
     <div class="scroll"><table class="t" id="bondTable"></table></div>
+  </div>
+</main>
+
+<main id="tab-market" hidden style="padding:20px">
+  <div class="panel">
+    <h2>Wint bond yields against the government bond curve</h2>
+    <p class="hint" id="curveIntro"></p>
+    <div class="card scroll" id="curveChart"></div>
+    <div class="legend" id="curveLegend"></div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h2>Spread, credit loss and duration, bond by bond</h2>
+    <p class="hint" id="creditIntro"></p>
+    <div class="scroll"><table class="t" id="marketTable"></table></div>
   </div>
 </main>
 

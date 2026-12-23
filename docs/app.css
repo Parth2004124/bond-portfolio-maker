@@ -112,3 +112,7 @@ button.refresh { background: #e8c27a; color: #14324f; border: 0; border-radius: 
 #compare p.why, .why { font: .88rem/1.5 var(--sans); color: #4a4f57; background: #f1efe8; border-left: 3px solid #14324f; padding: 6px 10px; border-radius: 0 4px 4px 0; }
 table.t tr.shown td { background: #f4f7fa; }
 .tag { font: 600 .68rem var(--sans); color: #1f6f6b; border: 1px solid #1f6f6b; border-radius: 3px; padding: 1px 5px; margin-left: 4px; white-space: nowrap; }
+.kpis.kpis6 { grid-template-columns: repeat(6, 1fr); }
+@media (max-width: 900px) { .kpis.kpis6 { grid-template-columns: repeat(3, 1fr); } .kpis.kpis6 > div { border-bottom: 1px solid var(--line); } }
+.kpis .v.small { font-size: 1.1rem; }
+td.neg { color: var(--rust); } td.pos { color: var(--ok); }

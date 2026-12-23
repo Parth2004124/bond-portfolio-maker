@@ -1,5 +1,6 @@
 import loadHighs from "./highs.mjs";
 import * as P from "./planner.mjs";
+import * as A from "./analytics.mjs";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -29,7 +30,7 @@ const COLORS = { "r-aa": "#1f6f6b", "r-a": "#3b6ea8", "r-bbb": "#b7791f", "r-low
 // ---------- tabs ----------
 document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", () => {
   document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("on", x === b));
-  ["plan", "bonds", "method"].forEach((t) => ($("tab-" + t).hidden = t !== b.dataset.tab));
+  ["plan", "bonds", "market", "method"].forEach((t) => ($("tab-" + t).hidden = t !== b.dataset.tab));
 }));
 
 // ---------- inputs ----------
@@ -63,19 +64,21 @@ $("capital").addEventListener("input", applyDefaultLimits);
 applyDefaultLimits();
 
 // ---------- data ----------
-let highs, catalogue = [], readOn = "", lastMonths = [];
+let highs, catalogue = [], readOn = "", lastMonths = [], bm = null;
 let sortKey = "ytm_pct", sortDir = -1;
+const recovery = () => Math.min(100, Math.max(0, Number($("recovery").value || 30)));
+const bp = (x) => (x === null || x === undefined ? "–" : Math.round(x * 10000) + " bp");
 async function loadCatalogue() {
   const data = await fetch("catalogue.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json());
   catalogue = Array.isArray(data) ? data : data.bonds;
   readOn = Array.isArray(data) ? (catalogue[0]?.data_read_on || "") : data.read_on;
   const rated = catalogue.filter((r) => P.ratingRank(r.rating) !== null).length;
   $("fresh").textContent = `${catalogue.length} live Wint bonds · ${rated} rated · read ${dt(P.toDay(readOn))}`;
-  drawBondTable(); drawMethod();
+  drawBondTable(); drawMethod(); if (bm) drawMarket();
 }
 try {
-  const [h] = await Promise.all([loadHighs({ locateFile: (f) => new URL(f, import.meta.url).href }), loadCatalogue()]);
-  highs = h;
+  const [h, b] = await Promise.all([loadHighs({ locateFile: (f) => new URL(f, import.meta.url).href }), fetch("benchmarks.json", { cache: "no-cache" }).then((r) => r.json()), loadCatalogue()]);
+  highs = h; bm = b; drawMarket();
   $("go").disabled = false; $("go").textContent = "Make my plan";
 } catch (e) { $("err").textContent = "Couldn't load: " + e.message; }
 
@@ -123,7 +126,7 @@ $("go").addEventListener("click", () => {
 });
 
 // ---------- planner, not calculator: build alternatives, check them, explain ----------
-let lastPlans = [];
+let lastPlans = [], lastP = null;
 const total = (r) => r.events.reduce((a, e) => a + e.out, 0) + r.metrics.finalCash;
 const topIssuerShare = (r) => {
   const m = new Map(); r.holdings.forEach((h) => m.set(h.issuer, (m.get(h.issuer) || 0) + h.amount));
@@ -148,6 +151,7 @@ function comparePlans(p) {
   }
   plans.forEach((x) => { x.total = x.r.metrics.invested === undefined ? 0 : total(x.r); x.conc = x.r.metrics.invested ? topIssuerShare(x.r) : 0; });
   lastPlans = plans;
+  lastP = p;
   render(plans[0].r);
   drawCompare(plans, 0);
 }
@@ -227,6 +231,7 @@ function render(r) {
   drawLadder(r); drawFlow(lastMonths); drawCalendar(lastMonths); drawMix(r);
   $("tax").innerHTML = `<tr><th>Tax year</th><th class=r>Plan interest</th><th class=r>Rate on it</th><th class=r>Tax due</th><th class=r>TDS cut by issuers</th><th class=r>Pay (+) or refund (−) when you file</th></tr>` +
     r.taxYears.map((t) => `<tr><td>${t.taxYear}</td><td class="r num">${rs(t.bondInterest + t.cashInterest)}</td><td class="r num">${pct(t.rate, 1)}</td><td class="r num">${rs(t.taxDue)}</td><td class="r num">${rs(t.tds)}</td><td class="r num">${rs(t.settle)}</td></tr>`).join("");
+  drawRisk(r); drawTaxPlanning(r);
   $("months").innerHTML = `<tr><th>Month</th><th class=r>Interest</th><th class=r>Principal</th><th class=r>Tax kept aside</th><th class=r>Refund</th><th class=r>Paid to you</th><th class=r>Cash after</th></tr>` +
     lastMonths.map((x) => `<tr><td>${x.key}</td><td class="r num">${rs(x.interest)}</td><td class="r num">${rs(x.principal)}</td><td class="r num">${rs(x.tax)}</td><td class="r num">${rs(x.refund)}</td><td class="r num">${rs(x.out)}${x.short > 1 ? ` <span style="color:var(--rust)">short ${rs(x.short)}</span>` : ""}</td><td class="r num">${rs(x.cash)}</td></tr>`).join("");
 }
@@ -332,6 +337,8 @@ function drawMethod() {
   <p>Live offers (issuer, yield, maturity, minimum) come from the cards on Wint Wealth's public bond pages. Each offer is matched to its ISIN page by issuer and maturity; that page gives the coupon, payout frequency, rating and issue type. Read on ${dt(P.toDay(readOn))}. Wint offers no public data feed or account link, so the plan cannot see your holdings or place orders, and data is refreshed by re-running the fetcher.</p>
   <h3>Tax</h3>
   <p>Interest is taxed at your slab rate as income from other sources, using the 2026-27 slabs (unchanged by Budget 2026), the new-regime rebate up to ₹12 lakh, and 4% cess. Issuers deduct 10% TDS once their interest to you passes ₹10,000 in a tax year (Income-tax Act 2025, s.393); any excess is assumed to come back as a refund on 31 December after the tax year. A gain on redemption, if a bond is priced below par, is taxed at 12.5% for a listed bond held over a year, otherwise at slab rate.</p>
+  <h3>Risk measures</h3>
+  <p>Duration and convexity come from each bond's own cash flows, discounted at its yield as an effective annual rate. Modified duration is the approximate percentage fall in value for a one-point rise in yields; the "if yields +1%" figure reprices the bond exactly. Spread is the bond's yield minus the government bond yield for the same term, from CCIL's tenor-wise indicative yields, interpolated between CCIL's points. Expected credit loss is CRISIL's average cumulative default rate for the rating band over the bond's remaining life, times one minus the recovery rate. CRISIL's rates are applied to ratings from every agency, which is an assumption, and beyond three years the three-year rate is stretched in proportion to time. The default recovery of 30% is the average realisation of financial creditors under the IBC reported by an IIM Bangalore study for IBBI; secured debenture holders may recover more, so you can change it.</p>
   <h3>What it does not do</h3>
   <p>It assumes every issuer pays on time, which a rating only makes more or less likely. It holds each bond to maturity, does not reinvest money from bonds that mature early, and does not model surcharge. Yields are treated as effective annual rates. Where no ISIN match was found, the coupon is taken equal to the yield, payouts as monthly, and the rating as unknown; such bonds are left out unless you include unrated bonds.</p>
   <p class="hint">Sources: <a href="https://www.wintwealth.com/taxation/">Wint Wealth taxation page</a> · <a href="https://www.incometaxindia.gov.in/w/section-393-6">Income-tax Act 2025, s.393</a> · <a href="https://www.bwlegalworld.com/article/budget-2026-keeps-income-tax-slabs-unchanged-for-fy-2026-27-591689">Budget 2026 slabs</a> · <a href="https://www.business-standard.com/budget/news/budget-2026-ltcg-tax-rates-unchanged-for-fy27-fm-sitharaman-126020100424_1.html">Bond capital gains after Budget 2026</a></p>`;
@@ -344,3 +351,86 @@ $("csv").addEventListener("click", () => {
   a.href = URL.createObjectURL(new Blob([head + body], { type: "text/csv" }));
   a.download = "bond_ladder_plan.csv"; a.click();
 });
+
+// ---------- risk and return of the plan ----------
+function bondsById() { const m = {}; catalogue.map(P.bondFromRow).forEach((b) => (m[b.id] = b)); return m; }
+function drawRisk(r) {
+  if (!r.holdings.length || !bm) { $("riskKpis").innerHTML = ""; $("riskTable").innerHTML = ""; $("riskWhy").textContent = ""; return; }
+  const pf = A.portfolio(bm, bondsById(), r.holdings, r.inputs.start, recovery());
+  const inv = r.metrics.invested;
+  $("riskKpis").innerHTML = [
+    [pf.modified.toFixed(2), "modified duration (years)"],
+    [pf.convexity.toFixed(2), "convexity"],
+    [pct(pf.up100, 2), "bond value if yields rise 1%"],
+    [bp(pf.spread), "average spread over G-sec"],
+    [rs(pf.elRupees), `expected credit loss${pf.unrated ? " (rated bonds only)" : ""}`],
+    [pf.effIssuers.toFixed(1), "issuers, effectively (1/HHI)"],
+  ].map(([v, l]) => `<div><div class="v small num">${v}</div><div class="l">${l}</div></div>`).join("");
+  $("riskTable").innerHTML = `<tr><th>Bond</th><th>Rating</th><th class=r>Yield</th><th class=r>G-sec, same term</th><th class=r>Spread</th><th class=r>Default risk to maturity</th><th class=r>Expected loss</th><th class=r>Mod. duration</th><th class=r>Convexity</th><th class=r>If yields +1%</th></tr>` +
+    pf.rows.map(({ h, m }) => `<tr><td><b>${esc(h.issuer)}</b><div class="src">${rs(h.amount)} · matures ${dt(h.maturity)}</div></td><td>${chip(h.rating)}</td>
+      <td class="r num">${pct(m.y)}</td><td class="r num">${pct(m.gsec)}</td><td class="r num">${bp(m.spread)}</td>
+      <td class="r num">${m.pd === null ? "–" : pct(m.pd, 2)}</td><td class="r num">${m.el === null ? "–" : rs(m.el * h.amount)}</td>
+      <td class="r num">${m.modified.toFixed(2)}</td><td class="r num">${m.convexity.toFixed(2)}</td><td class="r num neg">${pct(m.up100, 2)}</td></tr>`).join("");
+  const lossPct = inv ? pf.elRupees / inv : 0;
+  $("riskWhy").textContent = `If yields across the market rose by one percentage point tomorrow, this plan's bonds would be worth about ${pct(-pf.up100, 2)} less (${rs(-pf.up100 * inv)}) if you sold them; held to maturity, you still get the planned cash. `
+    + `On CRISIL's long-run default rates and a ${recovery()}% recovery, the expected credit loss is about ${rs(pf.elRupees)} (${pct(lossPct, 2)} of what you invest) over the whole plan; an actual default would cost far more than this average, which is why the issuer limits matter. `
+    + `Spread is the extra yield over a government bond of the same term (CCIL, ${dt(P.toDay(bm.gsec.as_of))}).`;
+}
+
+// ---------- tax planning ----------
+function drawTaxPlanning(r) {
+  if (!lastP) return;
+  const fresh = () => catalogue.map(P.bondFromRow);
+  const both = ["new", "old"].map((regime) => ({ regime, r: regime === r.inputs.regime ? r : P.buildPlan(highs, fresh(), { ...r.inputs, regime }) }));
+  const tot = (x) => x.events.reduce((a, e) => a + e.out, 0) + x.metrics.finalCash;
+  const tax = (x) => x.taxYears.reduce((a, t) => a + t.taxDue, 0);
+  const per = r.inputs.payoutFrequency === "quarterly" ? "quarter" : "month";
+  $("regimeTable").innerHTML = `<tr><th>Regime</th><th class=r>Tax on plan income</th><th class=r>${r.metrics.levelCount ? "Most payout" : "Back on date"}</th><th class=r>Total you get</th></tr>` +
+    both.map((x) => `<tr${x.regime === r.inputs.regime ? ' class="shown"' : ""}><td>${x.regime === "new" ? "New" : "Old"}${x.regime === r.inputs.regime ? " (yours)" : ""}</td><td class="r num">${rs(tax(x.r))}</td>
+      <td class="r num">${x.r.metrics.levelCount ? rs(x.r.metrics.levelPayment) + " a " + per : rs(x.r.metrics.finalCash)}</td><td class="r num">${rs(tot(x.r))}</td></tr>`).join("");
+  const rate = r.taxYears.length ? r.taxYears[0].rate : 0;
+  $("postTax").innerHTML = `<tr><th>Bond</th><th class=r>Yield</th><th class=r>After your tax</th><th>TDS?</th></tr>` +
+    r.holdings.map((h) => {
+      const tds = h.interestTotal > 10000 ? "likely" : "no";
+      return `<tr><td>${esc(h.issuer)}</td><td class="r num">${pct(h.ytm)}</td><td class="r num">${pct(h.ytm * (1 - rate))}</td><td>${tds}</td></tr>`;
+    }).join("");
+  const other = r.inputs.otherIncome;
+  const better = tot(both[0].r) >= tot(both[1].r) ? both[0] : both[1];
+  $("taxWhy").textContent = `With ₹${Math.round(other).toLocaleString("en-IN")} of other taxable income, the plan's interest is taxed at about ${pct(rate, 1)} in the first tax year (4% cess included). `
+    + (Math.abs(tot(both[0].r) - tot(both[1].r)) < 50 ? "Both regimes leave you about the same here. " : `The ${better.regime} regime leaves you ${rs(Math.abs(tot(both[0].r) - tot(both[1].r)))} more from this plan, before counting deductions you may claim only in the old regime. `)
+    + `Interest is taxed at your slab rate every year you receive it; held to maturity there is no capital gain unless you bought below face value. An issuer cuts 10% TDS once its interest to you passes ₹10,000 in a year; whatever exceeds your real tax comes back as a refund after you file.`;
+}
+
+// ---------- yield curve and credit tab ----------
+function drawMarket() {
+  if (!bm || !catalogue.length) return;
+  const settle = P.toDay(new Date().toISOString().slice(0, 10)) + 1;
+  const rows = catalogue.map(P.bondFromRow).filter((b) => b.maturity > settle).map((b) => ({ b, m: A.bondRow(bm, b, settle, recovery()) }));
+  $("curveIntro").textContent = `Each dot is a live Wint bond at its yield and years to maturity, coloured by rating band. The line is the government bond curve from CCIL on ${dt(P.toDay(bm.gsec.as_of))}; the gap between a dot and the line is that bond's credit spread.`;
+  const W = 860, H = 320, L = 50, R = 20, T = 14, B = 34;
+  const maxT = Math.max(5, ...rows.map((x) => x.m.years)) * 1.05;
+  const ys = rows.map((x) => x.m.y * 100).concat(bm.gsec.points.filter((p) => p.years <= maxT).map((p) => p.yield));
+  const lo = Math.floor(Math.min(...ys) - 0.5), hi = Math.ceil(Math.max(...ys) + 0.5);
+  const X = (t) => L + t / maxT * (W - L - R), Y = (v) => H - B - (v - lo) / (hi - lo) * (H - B - T);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="min-width:620px" role="img" aria-label="Yield curve">`;
+  for (let v = lo; v <= hi; v++) s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ece9e1"/><text x="${L - 6}" y="${Y(v) + 3}" font-size="10" text-anchor="end" fill="#8a94a3">${v}%</text>`;
+  for (let t = 0; t <= maxT; t++) s += `<text x="${X(t)}" y="${H - B + 14}" font-size="10" text-anchor="middle" fill="#8a94a3">${t}y</text>`;
+  s += `<text x="${(W + L) / 2}" y="${H - 4}" font-size="10" text-anchor="middle" fill="#5d6877">years to maturity</text>`;
+  const curve = []; for (let t = 0.25; t <= maxT; t += 0.05) curve.push(`${X(t)},${Y(A.gsecAt(bm, t) * 100)}`);
+  s += `<polyline fill="none" stroke="#14324f" stroke-width="2" points="${curve.join(" ")}"/>`;
+  rows.forEach(({ b, m }) => {
+    const col = COLORS[ratingClass(b.rating)];
+    s += `<circle cx="${X(m.years)}" cy="${Y(m.y * 100)}" r="5.5" fill="${col}" fill-opacity=".85" stroke="#fff"><title>${esc(b.issuer)} · ${esc(b.rating)} · ${pct(m.y)} · ${m.years.toFixed(1)}y · spread ${bp(m.spread)}</title></circle>`;
+  });
+  $("curveChart").innerHTML = s + "</svg>";
+  const names = { "r-aa": "AA band", "r-a": "A band", "r-bbb": "BBB band", "r-low": "Below BBB", "r-un": "No rating found" };
+  $("curveLegend").innerHTML = `<span><i style="background:#14324f;height:3px"></i>G-sec curve (CCIL)</span>` + [...new Set(rows.map(({ b }) => ratingClass(b.rating)))].map((c) => `<span><i style="background:${COLORS[c]}"></i>${names[c]}</span>`).join("");
+  $("creditIntro").innerHTML = `Default risk is CRISIL's average cumulative default rate for the rating band over the bond's remaining life (FY16-26, applied to every agency's ratings, which is an assumption). Expected loss = default risk × (1 − recovery); recovery is set at ${recovery()}% (IBC average for financial creditors; change it under Tax and more). Sources: <a href="${bm.default_rates.url}" target="_blank" rel="noopener">CRISIL default study FY26</a>, <a href="${bm.recovery.url}" target="_blank" rel="noopener">IIMB study for IBBI</a>, <a href="${bm.gsec.url}" target="_blank" rel="noopener">CCIL yields</a>.`;
+  rows.sort((a, b) => (b.m.riskAdjSpread ?? -1) - (a.m.riskAdjSpread ?? -1));
+  $("marketTable").innerHTML = `<tr><th>Bond</th><th>Rating</th><th class=r>Years</th><th class=r>Yield</th><th class=r>G-sec</th><th class=r>Spread</th><th class=r>Default risk</th><th class=r>Loss a year</th><th class=r>Spread after loss</th><th class=r>Mod. dur.</th><th class=r>Convexity</th></tr>` +
+    rows.map(({ b, m }) => `<tr><td><b>${esc(b.issuer)}</b><div class="src">${b.isin ? esc(b.isin) : "ISIN not matched"} · ${b.freq}</div></td><td>${chip(b.rating)}</td>
+      <td class="r num">${m.years.toFixed(1)}</td><td class="r num">${pct(m.y)}</td><td class="r num">${pct(m.gsec)}</td><td class="r num">${bp(m.spread)}</td>
+      <td class="r num">${m.pd === null ? "–" : pct(m.pd, 2)}</td><td class="r num">${bp(m.elPerYear)}</td><td class="r num ${m.riskAdjSpread !== null && m.riskAdjSpread < 0 ? "neg" : ""}">${bp(m.riskAdjSpread)}</td>
+      <td class="r num">${m.modified.toFixed(2)}</td><td class="r num">${m.convexity.toFixed(2)}</td></tr>`).join("");
+}
+$("recovery").addEventListener("input", () => { drawMarket(); });
