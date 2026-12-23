@@ -36,10 +36,8 @@ jobs:
       - name: Read Wint Wealth's public bond pages
         if: ${{ inputs.what != 'market rates only' }}
         run: python -m bondmaker.fetch_wint
-      - name: Read market rates (CCIL G-sec yields, SCSS, SBI FD, Nifty 50 factsheet)
-        run: |
-          sudo apt-get install -y -q poppler-utils >/dev/null
-          python -m bondmaker.fetch_market
+      # The market-rate reader (bondmaker/fetch_market.py) is switched off until its parsers are
+      # fixed and checked; its first run read the wrong Nifty figure. Market rates stay as checked by hand.
       - name: Commit the new data
         run: |
           if git diff --quiet -- data/catalogue.json docs/catalogue.json docs/benchmarks.json; then
