@@ -74,6 +74,13 @@ class Bond:
 
 
 def load_catalogue(path: str) -> list[Bond]:
+    """CSV (one row per bond) or the JSON written by bondmaker.fetch_wint."""
+    if path.endswith(".json"):
+        import json
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        rows = data["bonds"] if isinstance(data, dict) else data
+        return [bond_from_row({k: ("" if v is None else v) for k, v in r.items()}) for r in rows]
     out = []
     with open(path, newline="", encoding="utf-8") as fh:
         for r in csv.DictReader(fh):

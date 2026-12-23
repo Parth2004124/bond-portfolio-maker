@@ -48,3 +48,12 @@ Parth's ask: full revamp, actual bond data, try to connect to Wint Wealth. Same 
 
 - Allow `www.wintwealth.com` and `www.indiabonds.com` in Settings > Network access, so the
   fetcher can be built and tested from Claude's cloud workspace (both are blocked now).
+
+## Progress (23 Dec 2026)
+
+- Done: fetcher (`bondmaker/fetch_wint.py`), web app redesign (`docs/`: plan tab with ladder
+  and cash-flow charts, payout calendar, mix by rating and issuer, tax by year; live-bonds tab
+  with filters; method tab), risk levels using real ratings.
+- Open: scheduled refresh (GitHub Actions is free on a public repo, so a nightly job is an
+  option once he wants it); reinvesting maturing money; expected loss by rating from a
+  sourced default study; importing a Wint holdings statement.

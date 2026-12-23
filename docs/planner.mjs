@@ -57,9 +57,12 @@ const FREQ = { monthly: 12, quarterly: 4, semiannual: 2, "semi-annual": 2, "half
 const RATINGS = ["AAA", "AA+", "AA", "AA-", "A+", "A", "A-", "BBB+", "BBB", "BBB-", "BB+", "BB", "BB-", "B+", "B", "B-", "C", "D"];
 export function ratingRank(r) {
   if (!r) return null;
-  const t = r.trim().toUpperCase().split(/\s+/).pop().replace("(CE)", "").replace("(SO)", "");
-  const i = RATINGS.indexOf(t);
-  return i < 0 ? null : i;
+  for (const raw of r.toUpperCase().split(/[\s,;]+/)) {
+    const t = raw.split("/")[0].replace(/\(.*\)/g, "");
+    const i = RATINGS.indexOf(t);
+    if (i >= 0) return i;
+  }
+  return null;
 }
 const num = (x) => (x === undefined || x === null || String(x).trim() === "" ? null : Number(x));
 
@@ -72,7 +75,8 @@ export function bondFromRow(r) {
     lot: num(r.lot_size) || num(r.min_investment) || 1000,
     freq: String(r.payout_frequency || "monthly").toLowerCase(), structure: String(r.structure || "bullet").toLowerCase(),
     rating: r.rating || "UNVERIFIED", listed: String(r.listed || "unknown").toLowerCase(), source: r.source || "",
-    url: r.listing_url || "", isin: r.isin || "", readOn: r.data_read_on || "",
+    url: r.listing_url || "", isin: r.isin || "", readOn: r.data_read_on || "", isinUrl: r.isin_url || "",
+    issueMode: r.issue_mode || "", match: r.match || "", notes: r.notes || "",
     enabled: ["1", "true", "yes", "y", true, 1].includes(typeof r.enabled === "string" ? r.enabled.toLowerCase() : r.enabled),
     assumptions: [],
   };
@@ -105,14 +109,15 @@ function rawFlows(b, settle) {
   const accrued = m === 0 ? 0 : 100 * b.coupon / m * (settle - prev) / ((dates[0] - prev) || 1);
   return { flows: out, accrued, m };
 }
-const pv = (flows, settle, y, m) => { m = m || 1; return flows.reduce((s, [d, i, p]) => s + (i + p) / (1 + y / m) ** (m * (d - settle) / 365), 0); };
+// Wint shows yields as an annual rate on its offer cards; treat it as effective annual (XIRR convention).
+const pv = (flows, settle, y) => flows.reduce((s, [d, i, p]) => s + (i + p) / (1 + y) ** ((d - settle) / 365), 0);
 
 export function schedule(b, settle) {
   const { flows, accrued, m } = rawFlows(b, settle);
   let clean, dirty;
   if (b.price !== null) { clean = b.price; dirty = clean + accrued; }
   else if (b.ytm !== null && Math.abs(b.ytm - b.coupon) > 1e-9) {
-    dirty = pv(flows, settle, b.ytm, m); clean = dirty - accrued;
+    dirty = pv(flows, settle, b.ytm); clean = dirty - accrued;
     if (!b.assumptions.includes("price derived from YTM")) b.assumptions.push("price derived from YTM");
   } else { clean = 100; dirty = 100 + accrued; }
   const k = 1 / dirty;
@@ -276,8 +281,9 @@ export function buildPlan(highs, bonds, p, maxIter = 6) {
   // ---------- results ----------
   const holdings = elig.map((b, i) => amt[i] > 0.5 ? {
     id: b.id, bond: b.name, issuer: b.issuer, amount: amt[i], share: amt[i] / p.capital, ytm: b.ytm ?? b.coupon,
-    frequency: b.freq, structure: b.structure, maturity: b.maturity, rating: b.rating, url: b.url, readOn: b.readOn,
-    assumptions: b.assumptions.join("; "),
+    coupon: b.coupon, frequency: b.freq, structure: b.structure, maturity: b.maturity, rating: b.rating, url: b.url,
+    readOn: b.readOn, isin: b.isin, isinUrl: b.isinUrl, source: b.source, notes: b.notes,
+    interestTotal: amt[i] * sch[i].interest.reduce((a, x) => a + x, 0), assumptions: b.assumptions.join("; "),
   } : null).filter(Boolean).sort((a, b) => a.maturity - b.maturity);
   const taxRows = Object.fromEntries(years.map((y) => [y, { taxYear: taxYearLabel(y), bondInterest: 0, cashInterest: 0, taxDue: 0, tds: 0, rate: rates[y] }]));
   const events = grid.map((d, k) => {

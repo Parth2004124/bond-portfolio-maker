@@ -13,6 +13,24 @@ the same model in the browser (HiGHS compiled to WebAssembly, in `docs/`), so no
 sent to a server. In testing on five cases it gave the same plans as the Python version
 below, to the rupee.
 
+## Real bond data
+
+`python -m bondmaker.fetch_wint` refreshes the bond list from Wint Wealth's public bond
+pages and writes `data/catalogue.json` and `docs/catalogue.json` (the web page reads the
+second). It:
+
+- reads the bond sitemap that Wint lists in its robots.txt, and nothing robots.txt disallows;
+- collects Wint's live offers (yield, maturity, minimum) from the offer cards on its pages;
+- matches each offer to its ISIN page by issuer and maturity, taking the series whose coupon
+  is closest to the offer's yield, and reads coupon, payout frequency, rating and issue type;
+- where no ISIN page matches, takes the issuer's rating on its newest secured NCDs and marks
+  it as such (`rating_basis`);
+- waits at least a second between requests and caches pages in `data/.cache/`.
+
+Wint has no public API or account link, so the planner cannot see holdings or place orders.
+Run on 23 Dec 2026: 18 live offers; 7 matched to their own ISIN page, 8 rated from the
+issuer's other bonds, 3 with no rating found (left out unless you include unrated bonds).
+
 ## The short version
 
 Give it **how much you have**, and **what you want back**: a monthly or quarterly payout
