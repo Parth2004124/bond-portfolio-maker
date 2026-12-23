@@ -116,3 +116,11 @@ table.t tr.shown td { background: #f4f7fa; }
 @media (max-width: 900px) { .kpis.kpis6 { grid-template-columns: repeat(3, 1fr); } .kpis.kpis6 > div { border-bottom: 1px solid var(--line); } }
 .kpis .v.small { font-size: 1.1rem; }
 td.neg { color: var(--rust); } td.pos { color: var(--ok); }
+fieldset.person { border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px 10px; margin: 10px 0 0; }
+fieldset.person legend { font: 600 .78rem var(--sans); color: var(--muted); padding: 0 4px; }
+.advice.panel { font: 1rem/1.6 var(--serif); }
+.advice.panel h2 { margin-bottom: 6px; }
+.advice.panel p { margin: 6px 0; }
+.risklist { margin: 0; padding-left: 18px; font-size: .92rem; line-height: 1.55; }
+.risklist li { margin: 6px 0; }
+.risklist b { color: var(--navy); }

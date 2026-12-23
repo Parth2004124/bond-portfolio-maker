@@ -12,7 +12,7 @@
   <div class="wrap">
     <div>
       <h1>Bond Ladder Planner</h1>
-      <div class="sub">Spread your money across Wint Wealth bonds, timed to what you want back, after tax.</div>
+      <div class="sub">Retirement income from Wint Wealth bonds: the capital an income needs, or the income your money pays, after tax.</div>
     </div>
     <div class="freshbox">
       <span class="fresh" id="fresh">Loading bond data…</span>
@@ -20,7 +20,8 @@
     </div>
   </div>
   <div class="wrap"><nav class="tabs" id="tabs">
-    <button data-tab="plan" class="on">Plan</button>
+    <button data-tab="retire" class="on">Retirement income</button>
+    <button data-tab="plan">Plan by dates</button>
     <button data-tab="bonds">Live bonds</button>
     <button data-tab="market">Yield curve and credit</button>
     <button data-tab="method">How it works</button>
@@ -28,7 +29,139 @@
 </header>
 
 <div class="wrap">
-<main class="layout" id="tab-plan">
+<main class="layout" id="tab-retire">
+  <aside class="inputs panel">
+    <h2>Income for life from a bond portfolio</h2>
+    <label class="f">I want to know</label>
+    <div class="seg" id="rDirSeg">
+      <label><input type="radio" name="rdir" value="need" checked>Capital needed</label>
+      <label><input type="radio" name="rdir" value="income">Income my money pays</label>
+    </div>
+    <div id="rIncomeBox">
+      <label class="f" for="rMonthly">Income wanted each month, after tax (Rs)</label>
+      <input id="rMonthly" type="number" min="100" step="1000" value="50000" inputmode="numeric">
+    </div>
+    <label class="f" for="rCapital"><span id="rCapLabel">Capital you have (Rs)</span> <span class="hint" id="rCapHint">optional, to see the gap</span></label>
+    <input id="rCapital" type="number" min="10000" step="10000" placeholder="Leave empty if you don't know yet" inputmode="numeric">
+    <div class="two">
+      <div><label class="f" for="rYears">For how many years</label><input id="rYears" type="number" min="1" max="40" step="1" value="25"></div>
+      <div><label class="f" for="rGrowth">Raise it each year %</label><input id="rGrowth" type="number" min="0" max="10" step="0.5" value="0"><div class="risk-note">RBI's inflation target is 4%</div></div>
+    </div>
+    <label class="f">At the end</label>
+    <div class="seg">
+      <label><input type="radio" name="rend" value="keep" checked>Capital still intact</label>
+      <label><input type="radio" name="rend" value="spend">Capital used up</label>
+    </div>
+
+    <label class="f">Who holds the money <span class="hint">tax is worked out per person</span></label>
+    <div class="seg">
+      <label><input type="radio" name="rwho" value="1">One person</label>
+      <label><input type="radio" name="rwho" value="2" checked>Two people</label>
+    </div>
+    <details class="more" open>
+      <summary>Ages and other income</summary>
+      
+      <fieldset class="person" id="p1box"><legend>Person 1</legend>
+        <div class="two">
+          <div><label class="f" for="p1age" style="margin-top:0">Age</label><select id="p1age"><option value="below_60">Below 60</option><option value="60_to_80" selected>60 to 79</option><option value="above_80">80 or more</option></select></div>
+          <div><label class="f" for="p1share" style="margin-top:0">Share of the money %</label><input id="p1share" type="number" min="0" max="100" step="5" value="50"></div>
+        </div>
+        <div class="two">
+          <div><label class="f" for="p1pension">Pension a year</label><input id="p1pension" type="number" min="0" step="10000" value="0" inputmode="numeric"></div>
+          <div><label class="f" for="p1other">Other taxable income</label><input id="p1other" type="number" min="0" step="10000" value="0" inputmode="numeric"></div>
+        </div>
+        <label class="f" for="p1ded">Old-regime deductions (80C, 80D…)</label><input id="p1ded" type="number" min="0" step="10000" value="0" inputmode="numeric">
+      </fieldset>
+      
+      <fieldset class="person" id="p2box"><legend>Person 2</legend>
+        <div class="two">
+          <div><label class="f" for="p2age" style="margin-top:0">Age</label><select id="p2age"><option value="below_60">Below 60</option><option value="60_to_80" selected>60 to 79</option><option value="above_80">80 or more</option></select></div>
+          <div><label class="f" for="p2share" style="margin-top:0">Share of the money %</label><input id="p2share" type="number" min="0" max="100" step="5" value="50"></div>
+        </div>
+        <div class="two">
+          <div><label class="f" for="p2pension">Pension a year</label><input id="p2pension" type="number" min="0" step="10000" value="0" inputmode="numeric"></div>
+          <div><label class="f" for="p2other">Other taxable income</label><input id="p2other" type="number" min="0" step="10000" value="0" inputmode="numeric"></div>
+        </div>
+        <label class="f" for="p2ded">Old-regime deductions (80C, 80D…)</label><input id="p2ded" type="number" min="0" step="10000" value="0" inputmode="numeric">
+      </fieldset>
+      <div class="risk-note" id="rSplitNote">Splitting only counts if each person invests money that is their own. If one spouse gives money to the other, the tax law adds the income from it back to the giver's income.</div>
+    </details>
+
+    <label class="f">Bond ratings</label>
+    <div class="seg small">
+      <label><input type="radio" name="rrisk" value="AA-" checked>AA and up</label>
+      <label><input type="radio" name="rrisk" value="A-">A and up</label>
+      <label><input type="radio" name="rrisk" value="BBB-">BBB and up</label>
+    </div>
+    <label class="f">Spread across bonds <span class="hint">set by amount; you can change them</span></label>
+    <div class="two">
+      <div><label class="f" for="rMaxBond" style="margin-top:0">Max in one bond %</label><input id="rMaxBond" type="number" min="5" max="100" step="5" value="15"></div>
+      <div><label class="f" for="rMaxIssuer" style="margin-top:0">Max with one issuer %</label><input id="rMaxIssuer" type="number" min="5" max="100" step="5" value="20"></div>
+    </div>
+    <div class="check"><input id="rScss" type="checkbox"><label for="rScss">Put up to ₹30 lakh per person aged 60+ in the Senior Citizens Savings Scheme (8.2%, government-backed, 5 years)</label></div>
+
+    <details class="more">
+      <summary>Assumptions</summary>
+      <label class="f" for="rReinv">Yield once today's bonds mature % <span class="hint">empty = today's yield on the plan</span></label>
+      <input id="rReinv" type="number" min="0" max="15" step="0.25" placeholder="Today's yield">
+      <div class="two">
+        <div><label class="f" for="rCash">Waiting cash earns %</label><input id="rCash" type="number" min="0" max="10" step="0.25" value="3"></div>
+        <div><label class="f" for="rStart">Start on</label><input id="rStart" type="date"></div>
+      </div>
+    </details>
+
+    <button class="primary" id="rGo" disabled>Loading solver…</button>
+    <div class="err" id="rErr"></div>
+  </aside>
+
+  <section id="rResults">
+    <div class="panel empty" id="rEmpty"><b>Your retirement plan appears here</b>Enter the monthly income wanted, or the money you have, then press Make the plan.</div>
+    <div id="rOut" hidden>
+      <div class="advice panel" id="rSummary"></div>
+      <div class="kpis kpis6" id="rKpis" style="margin-top:14px"></div>
+
+      <section class="block">
+        <h2>Where the income comes from, year by year <small>before tax; the line is what you take out</small></h2>
+        <div class="card scroll" id="rChart"></div>
+        <div class="legend"><span><i style="background:#14324f"></i>Interest from today's Wint bonds</span><span><i style="background:#1f6f6b"></i>SCSS interest</span><span><i style="background:#b9c6d4"></i>Money reinvested at the assumed yield</span><span><i style="background:#b7791f;height:3px"></i>Income taken (plus tax)</span></div>
+        <p class="why" id="rChartWhy"></p>
+      </section>
+
+      <section class="block">
+        <h2>Other ways to do it <small id="rAltNote"></small></h2>
+        <div class="card scroll"><table class="t" id="rAlt"></table></div>
+      </section>
+
+      <section class="block">
+        <h2>If yields are lower when bonds mature <small>the biggest unknown in a plan this long</small></h2>
+        <div class="card scroll"><table class="t" id="rSens"></table></div>
+      </section>
+
+      <section class="block">
+        <h2>What to buy now <small id="rBuyNote"></small></h2>
+        <div class="card scroll"><table class="t" id="rBuy"></table></div>
+      </section>
+
+      <section class="block">
+        <h2>Tax in the first year <small>each person gets whichever regime costs less</small></h2>
+        <div class="card scroll"><table class="t" id="rTax"></table></div>
+        <p class="why" id="rTaxWhy"></p>
+      </section>
+
+      <section class="block">
+        <h2>Risks, and what the plan assumes</h2>
+        <div class="card" id="rRisks"></div>
+      </section>
+
+      <section class="block">
+        <h2>Year by year <button class="ghost" id="rCsv">Download CSV</button></h2>
+        <div class="card scroll"><table class="t" id="rYearsTable"></table></div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<main class="layout" id="tab-plan" hidden>
   <aside class="inputs panel">
     <h2>What you have, and what you want back</h2>
     <label class="f" for="capital">Capital to invest (Rs)</label>

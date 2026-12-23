@@ -6,6 +6,18 @@ left on your chosen horizon date is as large as possible after tax.
 
 It only plans. It does not sign in to Wint Wealth, place orders or move money.
 
+## Retirement income (the main tab)
+
+Built for one question: how much does a portfolio need to pay my parents a set income every month, after tax, for 20 or 30 years, and what does the money I have pay? It works in both directions and from ₹10,000 up.
+
+- Picks today's Wint bonds with the same optimiser, preferring bonds that lock in yields for longer.
+- Projects year by year; once today's bonds mature, money is assumed reinvested at a yield you set, with a table from 6% to 10%.
+- Tax per person (senior and super senior bands, pension standard deduction, both regimes, the cheaper one each year), only the tax the plan adds.
+- Options: keep the capital or use it up, raise the income each year, two holders, SCSS first (₹30 lakh each at 8.2%).
+- Shows the recommended plan in plain words, alternatives, risks, sources and a year-by-year table (CSV).
+
+Tested on 23 Dec 2026 data, two parents aged 60 to 79 with no other income, AA- and up, 25 years, capital kept: ₹50,000 a month needs about ₹65.6 lakh (₹79.9 lakh if yields after 2031 are 2 points lower); ₹10 lakh pays about ₹7,679 a month; ₹50,000 pays about ₹369 a month.
+
 ## Web page
 
 Open **https://parth2004124.github.io/bond-portfolio-maker/** on a phone or laptop (it forwards to `docs/`). It runs
