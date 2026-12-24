@@ -4,34 +4,407 @@
   "checked": "2026-12-23",
   "nextReview": "2027-02-01",
   "sources": {
-    "dossier.m1": { "title": "Research dossier, Module 1: income tax for tax year 2026-27 (slabs, age bands, rebate under s.156, surcharge, cess, standard deduction)", "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU", "checked": "2026-12-23" },
-    "dossier.m2": { "title": "Research dossier, Module 2: interest income, the seniors' deposit deduction and TDS under s.393", "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU", "checked": "2026-12-23" },
-    "dossier.m3": { "title": "Research dossier, Module 3: capital gains under s.196 to s.198, unused basic exemption, surcharge cap", "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU", "checked": "2026-12-23" },
-    "blueprint.tax": { "title": "Family Investment Planner blueprint, Tax rules (approved 24 Dec 2026)", "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb", "checked": "2026-12-24" }
+    "dossier.m1": {
+      "title": "Research dossier, Module 1: income tax for tax year 2026-27 (slabs, age bands, rebate under s.156, surcharge, cess, standard deduction)",
+      "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU",
+      "checked": "2026-12-23",
+      "level": "secondary"
+    },
+    "dossier.m2": {
+      "title": "Research dossier, Module 2: interest income, the seniors' deposit deduction and TDS under s.393",
+      "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU",
+      "checked": "2026-12-23",
+      "level": "secondary"
+    },
+    "dossier.m3": {
+      "title": "Research dossier, Module 3: capital gains under s.196 to s.198, unused basic exemption, surcharge cap",
+      "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU",
+      "checked": "2026-12-23",
+      "level": "secondary"
+    },
+    "blueprint.tax": {
+      "title": "Family Investment Planner blueprint, Tax rules (approved 24 Dec 2026)",
+      "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+      "checked": "2026-12-24",
+      "level": "planner"
+    },
+    "s202": {
+      "title": "Income-tax Act, 2025, section 202 (new regime), Income Tax Department",
+      "url": "https://www.incometaxindia.gov.in/w/section-202-78",
+      "checked": "2026-12-23",
+      "level": "primary",
+      "readBy": "research dossier, Module 1"
+    },
+    "fa2026-first-schedule": {
+      "title": "Finance Act, 2026, First Schedule, Part I-B (old regime rates; surcharge, Para F)",
+      "url": "https://www.incometaxindia.gov.in/w/first-schedule-104",
+      "checked": "2026-12-23",
+      "level": "primary",
+      "readBy": "research dossier, Module 1"
+    },
+    "s156": {
+      "title": "Income-tax Act, 2025, section 156 (rebate), Income Tax Department",
+      "url": "https://www.incometaxindia.gov.in/w/section-156-88",
+      "checked": "2026-12-23",
+      "level": "primary",
+      "readBy": "research dossier, Module 1"
+    },
+    "itd-rates": {
+      "title": "Income Tax Department, individual tax rates, AY 2026-27 (new-regime surcharge cap, cess)",
+      "url": "https://incometaxindia.gov.in/Documents/Left%20Menu/TAX%20RATES_Indvl.htm",
+      "checked": "2026-12-23",
+      "level": "primary",
+      "readBy": "research dossier, Module 1"
+    },
+    "s153": {
+      "title": "Income-tax Act, 2025, section 153 (seniors' deposit interest deduction), Income Tax Department",
+      "url": "https://www.incometaxindia.gov.in/w/section-153-90",
+      "checked": "2026-12-23",
+      "level": "primary",
+      "readBy": "research dossier, Module 2"
+    },
+    "s393": {
+      "title": "Income-tax Act, 2025, section 393 (TDS table, Sl. 5 and 6; declarations under s.393(6)), Income Tax Department",
+      "url": "https://www.incometaxindia.gov.in/w/section-393-6",
+      "checked": "2026-12-23",
+      "level": "primary",
+      "readBy": "research dossier, Module 2"
+    },
+    "s196": {
+      "title": "Income-tax Act, 2025, section 196 (short-term gains on listed equity), Income Tax Department",
+      "url": "https://www.incometaxindia.gov.in/w/section-196-76",
+      "checked": "2026-12-23",
+      "level": "primary",
+      "readBy": "research dossier, Module 3"
+    },
+    "s197": {
+      "title": "Income-tax Act, 2025, section 197 (long-term gains), Income Tax Department",
+      "url": "https://www.incometaxindia.gov.in/w/section-197-78",
+      "checked": "2026-12-23",
+      "level": "primary",
+      "readBy": "research dossier, Module 3"
+    },
+    "s198": {
+      "title": "Income Tax Department, determination of tax in certain special cases (s.198, long-term gains on listed equity)",
+      "url": "https://www.incometaxindia.gov.in/w/determination-of-tax-in-certain-special-cases",
+      "checked": "2026-12-23",
+      "level": "primary",
+      "readBy": "research dossier, Module 3"
+    },
+    "std-ded-secondary": {
+      "title": "Business Today, 13 Aug 2025: Government clarifies the Rs 75,000 standard deduction (Income-tax Act, 2025, s.19; not read at source)",
+      "url": "https://www.businesstoday.in/personal-finance/tax/story/government-clarifies-rs-75000-standard-deduction-in-new-tax-regime-for-salaried-employees-489253-2025-08-13",
+      "checked": "2026-12-23",
+      "level": "secondary",
+      "readBy": "research dossier, Module 1"
+    }
   },
   "rules": {
-    "new.slabs": { "value": [[400000, 0], [800000, 0.05], [1200000, 0.10], [1600000, 0.15], [2000000, 0.20], [2400000, 0.25], [null, 0.30]], "unit": "upper edge of each band in rupees (null = no upper edge), and its rate", "source": "dossier.m1", "label": "New regime slabs, the same at every age and for an HUF" },
-    "old.exemption": { "value": { "below60": 250000, "60to79": 300000, "80plus": 500000, "huf": 250000 }, "unit": "rupees", "source": "dossier.m1", "label": "Old regime basic exemption by age band" },
-    "old.slabs": { "value": [[500000, 0.05], [1000000, 0.20], [null, 0.30]], "unit": "upper edge of each band above the exemption, and its rate", "source": "dossier.m1", "label": "Old regime slabs above the basic exemption" },
-    "rebate.new": { "value": { "limit": 1200000, "max": 60000, "marginalRelief": true }, "unit": "rupees", "source": "dossier.m1", "label": "Rebate under s.156, new regime, resident individuals only" },
-    "rebate.old": { "value": { "limit": 500000, "max": 12500, "marginalRelief": false }, "unit": "rupees", "source": "dossier.m1", "label": "Rebate under s.156, old regime, resident individuals only" },
-    "rebate.slab-tax-only": { "value": true, "unit": "yes or no", "source": "dossier.m3", "label": "The rebate offsets only tax on slab-rate income, never tax on special-rate gains; gains still count in total income for the limit", "reading": true },
-    "rebate.relief-with-gains": { "value": "none", "unit": "reading", "source": "blueprint.tax", "label": "When total income includes special-rate gains and passes the rebate limit, no marginal relief is given: the costliest of the three readings (R1-27) until a CA confirms", "reading": true },
-    "surcharge.new": { "value": [[5000000, 0.10], [10000000, 0.15], [20000000, 0.25]], "unit": "total income above which each rate applies, and the rate", "source": "dossier.m1", "label": "Surcharge, new regime (at most 25%)" },
-    "surcharge.old": { "value": [[5000000, 0.10], [10000000, 0.15], [20000000, 0.25], [50000000, 0.37]], "unit": "total income above which each rate applies, and the rate", "source": "dossier.m1", "label": "Surcharge, old regime" },
-    "surcharge.gains-cap": { "value": 0.15, "unit": "highest surcharge rate on tax on special-rate gains", "source": "dossier.m3", "label": "Surcharge on tax on equity and listed-bond gains is capped at 15%" },
-    "cess": { "value": 0.04, "unit": "of tax plus surcharge", "source": "dossier.m1", "label": "Health and education cess" },
-    "standard-deduction": { "value": { "new": 75000, "old": 50000 }, "unit": "rupees, from salary or pension", "source": "dossier.m1", "label": "Standard deduction on salary or pension" },
-    "senior-deposit-deduction": { "value": 50000, "unit": "rupees a year, old regime, holders 60 or over", "source": "dossier.m2", "label": "Seniors' deduction on bank, co-operative bank and post office deposit interest (so SCSS and FDs, not company bonds)" },
-    "gains.equity-short": { "value": 0.20, "unit": "rate", "source": "dossier.m3", "label": "Listed equity held 12 months or less (s.196)" },
-    "gains.equity-long": { "value": { "rate": 0.125, "exemption": 125000 }, "unit": "rate, and rupees exempt per holder per tax year", "source": "dossier.m3", "label": "Listed equity held more than 12 months (s.198)" },
-    "gains.bond-long": { "value": { "rate": 0.125, "exemption": 0 }, "unit": "rate, and rupees exempt", "source": "dossier.m3", "label": "Listed bonds held more than 12 months (s.197), no exemption" },
-    "gains.unused-exemption-order": { "value": ["equityLong", "bondLong", "equityShort"], "unit": "order in which unused basic exemption is set against gains", "source": "blueprint.tax", "label": "Unused basic exemption is set against special-rate gains, the lowest-rate gains first (the costlier order) until a CA confirms", "reading": true },
-    "tds.bond": { "value": { "rate": 0.10, "threshold": 10000 }, "unit": "rate, and rupees of interest from one payer to one holder in a tax year", "source": "dossier.m2", "label": "TDS on listed bond interest (s.393, Table Sl. 5(i))" },
-    "tds.deposit": { "value": { "rate": 0.10, "thresholdSenior": 100000, "thresholdOther": 50000 }, "unit": "rate, and rupees from one payer in a tax year", "source": "dossier.m2", "label": "TDS on FD and SCSS interest (s.393, Table Sl. 5(ii))" },
-    "tds.nil-declaration": { "value": "senior with nil tax, or under 60 with nil tax and total income within the basic exemption", "unit": "rule", "source": "dossier.m2", "label": "Who may file Form 121 (formerly 15G or 15H) to be paid interest without TDS" },
-    "advance-tax": { "value": { "threshold": 10000, "instalments": [["06-15", 0.15], ["09-15", 0.45], ["12-15", 0.75], ["03-15", 1.0]], "seniorsWithoutBusinessExempt": true }, "unit": "rupees of tax after TDS; dates and the share of the year's tax due by each", "source": "blueprint.tax", "label": "Advance tax for holders under 60 whose tax after TDS passes Rs 10,000" },
-    "age.day-before-birthday": { "value": true, "unit": "yes or no", "source": "blueprint.tax", "label": "A person reaches an age on the day before the birthday, so someone born on 1 April counts as a year older for the tax year ending the day before", "reading": true },
-    "rounding": { "value": 10, "unit": "rupees", "source": "blueprint.tax", "label": "Total income and tax are rounded to the nearest Rs 10 when the rounded figure is asked for" }
+    "new.slabs": {
+      "value": [
+        [
+          400000,
+          0
+        ],
+        [
+          800000,
+          0.05
+        ],
+        [
+          1200000,
+          0.1
+        ],
+        [
+          1600000,
+          0.15
+        ],
+        [
+          2000000,
+          0.2
+        ],
+        [
+          2400000,
+          0.25
+        ],
+        [
+          null,
+          0.3
+        ]
+      ],
+      "unit": "upper edge of each band in rupees (null = no upper edge), and its rate",
+      "source": "s202",
+      "label": "New regime slabs, the same at every age and for an HUF"
+    },
+    "old.exemption": {
+      "value": {
+        "below60": 250000,
+        "60to79": 300000,
+        "80plus": 500000,
+        "huf": 250000
+      },
+      "unit": "rupees",
+      "source": "fa2026-first-schedule",
+      "label": "Old regime basic exemption by age band"
+    },
+    "old.slabs": {
+      "value": [
+        [
+          500000,
+          0.05
+        ],
+        [
+          1000000,
+          0.2
+        ],
+        [
+          null,
+          0.3
+        ]
+      ],
+      "unit": "upper edge of each band above the exemption, and its rate",
+      "source": "fa2026-first-schedule",
+      "label": "Old regime slabs above the basic exemption"
+    },
+    "rebate.new": {
+      "value": {
+        "limit": 1200000,
+        "max": 60000,
+        "marginalRelief": true
+      },
+      "unit": "rupees",
+      "source": "s156",
+      "label": "Rebate under s.156, new regime, resident individuals only"
+    },
+    "rebate.old": {
+      "value": {
+        "limit": 500000,
+        "max": 12500,
+        "marginalRelief": false
+      },
+      "unit": "rupees",
+      "source": "s156",
+      "label": "Rebate under s.156, old regime, resident individuals only"
+    },
+    "rebate.slab-tax-only": {
+      "value": true,
+      "unit": "yes or no",
+      "source": "dossier.m3",
+      "label": "The rebate offsets only tax on slab-rate income, never tax on special-rate gains; gains still count in total income for the limit",
+      "reading": true,
+      "note": "Taxmann's commentary on s.156 (22 Dec 2026), via research dossier Module 1; the exact wording of s.156(2) on special-rate income was not read in full"
+    },
+    "rebate.relief-with-gains": {
+      "value": "none",
+      "unit": "reading",
+      "source": "blueprint.tax",
+      "label": "When total income includes special-rate gains and passes the rebate limit, no marginal relief is given: the costliest of the three readings (R1-27) until a CA confirms",
+      "reading": true
+    },
+    "surcharge.new": {
+      "value": [
+        [
+          5000000,
+          0.1
+        ],
+        [
+          10000000,
+          0.15
+        ],
+        [
+          20000000,
+          0.25
+        ]
+      ],
+      "unit": "total income above which each rate applies, and the rate",
+      "source": "itd-rates",
+      "label": "Surcharge, new regime (at most 25%)"
+    },
+    "surcharge.old": {
+      "value": [
+        [
+          5000000,
+          0.1
+        ],
+        [
+          10000000,
+          0.15
+        ],
+        [
+          20000000,
+          0.25
+        ],
+        [
+          50000000,
+          0.37
+        ]
+      ],
+      "unit": "total income above which each rate applies, and the rate",
+      "source": "fa2026-first-schedule",
+      "label": "Surcharge, old regime"
+    },
+    "surcharge.gains-cap": {
+      "value": 0.15,
+      "unit": "highest surcharge rate on tax on special-rate gains",
+      "source": "itd-rates",
+      "label": "Surcharge on tax on special-rate capital gains (listed equity short-term, all long-term gains) is capped at 15%, in both regimes",
+      "note": "Blueprint rev 229, change log 47; Budget 2022 extended the cap to long-term gains on any asset. CA to confirm against the 2026-27 schedule"
+    },
+    "cess": {
+      "value": 0.04,
+      "unit": "of tax plus surcharge",
+      "source": "itd-rates",
+      "label": "Health and education cess"
+    },
+    "standard-deduction": {
+      "value": {
+        "new": 75000,
+        "old": 50000
+      },
+      "unit": "rupees, from salary or pension",
+      "source": "std-ded-secondary",
+      "label": "Standard deduction on salary or pension"
+    },
+    "senior-deposit-deduction": {
+      "value": 50000,
+      "unit": "rupees a year, old regime, holders 60 or over",
+      "source": "s153",
+      "label": "Seniors' deduction on bank, co-operative bank and post office deposit interest (so SCSS and FDs, not company bonds)"
+    },
+    "gains.equity-short": {
+      "value": 0.2,
+      "unit": "rate",
+      "source": "s196",
+      "label": "Listed equity held 12 months or less (s.196)"
+    },
+    "gains.equity-long": {
+      "value": {
+        "rate": 0.125,
+        "exemption": 125000
+      },
+      "unit": "rate, and rupees exempt per holder per tax year",
+      "source": "s198",
+      "label": "Listed equity held more than 12 months (s.198)"
+    },
+    "gains.bond-long": {
+      "value": {
+        "rate": 0.125,
+        "exemption": 0
+      },
+      "unit": "rate, and rupees exempt",
+      "source": "s197",
+      "label": "Listed bonds held more than 12 months (s.197), no exemption"
+    },
+    "gains.unused-exemption-order": {
+      "value": [
+        "equityLong",
+        "bondLong",
+        "equityShort"
+      ],
+      "unit": "order in which unused basic exemption is set against gains",
+      "source": "blueprint.tax",
+      "label": "Unused basic exemption is set against special-rate gains, the lowest-rate gains first (the costlier order) until a CA confirms",
+      "reading": true
+    },
+    "tds.bond": {
+      "value": {
+        "rate": 0.1,
+        "threshold": 10000
+      },
+      "unit": "rate, and rupees of interest from one payer to one holder in a tax year",
+      "source": "s393",
+      "label": "TDS on listed bond interest (s.393, Table Sl. 5(i))"
+    },
+    "tds.deposit": {
+      "value": {
+        "rate": 0.1,
+        "thresholdSenior": 100000,
+        "thresholdOther": 50000
+      },
+      "unit": "rate, and rupees from one payer in a tax year",
+      "source": "s393",
+      "label": "TDS on FD and SCSS interest (s.393, Table Sl. 5(ii))"
+    },
+    "tds.nil-declaration": {
+      "value": "senior with nil tax, or under 60 with nil tax and total income within the basic exemption",
+      "unit": "rule",
+      "source": "s393",
+      "label": "Who may file Form 121 (formerly 15G or 15H) to be paid interest without TDS"
+    },
+    "advance-tax": {
+      "value": {
+        "threshold": 10000,
+        "instalments": [
+          [
+            "06-15",
+            0.15
+          ],
+          [
+            "09-15",
+            0.45
+          ],
+          [
+            "12-15",
+            0.75
+          ],
+          [
+            "03-15",
+            1.0
+          ]
+        ],
+        "seniorsWithoutBusinessExempt": true,
+        "atOrAbove": true
+      },
+      "unit": "rupees of tax after TDS; dates and the share of the year's tax due by each",
+      "source": "blueprint.tax",
+      "label": "Advance tax for holders under 60 whose tax after TDS is Rs 10,000 or more",
+      "reading": true,
+      "note": "Old Act s.208: 'ten thousand rupees or more'; the 2025 Act's section and wording were not read, so it is a reading for the CA"
+    },
+    "age.day-before-birthday": {
+      "value": true,
+      "unit": "yes or no",
+      "source": "blueprint.tax",
+      "label": "A person reaches an age on the day before the birthday, so someone born on 1 April counts as a year older for the tax year ending the day before",
+      "reading": true,
+      "note": "Blueprint, fault rounds 3 and 4; on the CA list"
+    },
+    "rounding": {
+      "value": 10,
+      "unit": "rupees",
+      "source": "blueprint.tax",
+      "label": "Total income and tax are rounded to the nearest Rs 10 when the rounded figure is asked for",
+      "note": "Old Act s.288A and s.288B; the 2025 Act's sections were not read"
+    },
+    "surcharge.relief-cut-order": {
+      "value": [
+        "equityLong",
+        "bondLong",
+        "equityShort",
+        "slab"
+      ],
+      "unit": "order in which the income above a surcharge threshold is taken off to find the tax at the threshold",
+      "source": "blueprint.tax",
+      "label": "For marginal relief on surcharge, the income above the threshold is taken off the gains first, then slab income: the costlier order until a CA confirms (blueprint rev 229, change log 47)",
+      "reading": true
+    },
+    "tds.government": {
+      "value": {
+        "exempt": true,
+        "taxedAsBonds": [
+          "8% Savings (Taxable) Bonds 2003",
+          "7.75% Savings (Taxable) Bonds 2018",
+          "Floating Rate Savings Bonds 2020"
+        ]
+      },
+      "unit": "rule",
+      "source": "s393",
+      "label": "No TDS on interest on central or state government securities (s.393(4) Table Sl. 6(a)(iii)), except the three savings bonds named, which are treated like bond interest"
+    },
+    "residents-only": {
+      "value": true,
+      "unit": "yes or no",
+      "source": "blueprint.tax",
+      "label": "Version 1 plans for resident holders only; a non-resident holder is refused, because the rebate, the set-off of unused exemption against gains and the seniors' deduction are for residents"
+    }
   }
 }

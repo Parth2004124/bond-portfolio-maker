@@ -26,9 +26,9 @@ test("zero income pays nothing in either regime, for every kind of holder", () =
   }
 });
 
-test("only residents get the rebate", () => {
+test("version 1 refuses a non-resident holder, and says why", () => {
   assert.equal(T(ind(1200000)), 0);
-  assert.equal(T({ ...ind(1200000), resident: false }), 62400); // 20,000 + 40,000, x 1.04
+  assert.throws(() => T({ ...ind(1200000), resident: false }), /resident holders only/);
 });
 
 test("standard deduction is capped at the pension, and the seniors' deduction only applies to seniors in the old regime", () => {
@@ -55,11 +55,17 @@ test("unused basic exemption absorbs gains, the lowest-rate gains first", () => 
   near(T(ind(1300000, "below60", { bondLong: 100000 })), (60000 + 0.15 * 100000 + 12500) * 1.04);
 });
 
-test("surcharge relief at 50 lakh works when part of the income is a gain", () => {
+test("surcharge relief at 50 lakh takes the excess off the gains first (the costlier reading)", () => {
   // 49L interest + 1.1L short-term equity gain = 50.1L. Slab 10,50,000 + gains 22,000 = 10,72,000; 10% surcharge
-  // makes 11,79,200. At 50L (10,000 less interest) the tax is 10,47,000 + 22,000 = 10,69,000 with no surcharge, so
-  // tax plus surcharge is held to 10,79,000; x 1.04 = 11,22,160.
-  near(T(ind(4900000, "below60", { equityShort: 110000 })), 1122160);
+  // makes 11,79,200. At 50L the 10,000 comes off the gain first, leaving 1L of gain: 10,50,000 + 20,000 = 10,70,000
+  // with no surcharge, so tax plus surcharge is held to 10,80,000; x 1.04 = 11,23,200. (Taking it off slab income
+  // first would give 11,22,160.)
+  near(T(ind(4900000, "below60", { equityShort: 110000 })), 1123200);
+  // The fault-finder's case: 49.5L interest + 2L long-term equity gain. Taking the 1.5L off the gain first leaves
+  // 10,65,000 at the threshold, so 10,74,375 + 10% = 11,81,812.50 is below the ceiling and no relief binds:
+  // x 1.04 = 12,29,085. Slab first would give 12,26,550.
+  near(T(ind(4950000, "below60", { equityLong: 200000 })), 1229085);
+  assert.ok(tax.taxUnder(ind(4950000, "below60", { equityLong: 200000 }), "new", R26).uses.includes("tax.2026-27.surcharge.relief-cut-order"));
 });
 
 test("surcharge on gains is capped at 15% while slab tax takes 25%", () => {
@@ -82,11 +88,14 @@ test("the costliest relief reading is used, and recorded, when gains push income
   assert.ok(!tax.taxUnder(ind(1210000), "new", R26).uses.includes("tax.2026-27.rebate.relief-with-gains"));
 });
 
-test("rounding to Rs 10 is offered beside the exact figure", () => {
+test("rounding to Rs 10 is offered beside the exact figure, on total income including gains", () => {
   const r = tax.taxUnder(ind(501000), "old", R26);
   assert.equal(r.tax, 13208);
   assert.equal(r.taxRounded, 13210);
   assert.equal(tax.taxUnder(ind(1210004), "new", R26).taxRounded % 10, 0);
+  // 5,01,004 rounds down to 5,01,000 total income; with no slab income the difference goes to the largest gain
+  assert.equal(tax.taxUnder(ind(0, "below60", { equityShort: 500004, bondLong: 1 }), "new", R26).taxRounded,
+    tax.taxUnder(ind(0, "below60", { equityShort: 500000 }), "new", R26).taxRounded);
 });
 
 test("the cheaper regime is chosen per holder, and the plan's added tax is the difference", () => {

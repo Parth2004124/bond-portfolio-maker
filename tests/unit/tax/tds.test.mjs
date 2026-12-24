@@ -18,6 +18,13 @@ test("a holder who filed the nil-tax declaration is paid gross", () => {
   assert.deepEqual(r.perPayer, [0, 0]);
 });
 
+test("government securities have no TDS, except the three savings bonds, which are taxed like bonds", () => {
+  const r = tds("below60", [{ kind: "government", interest: 80000, security: "7.26% GS 2033" }, { kind: "government", interest: 80000 },
+    { kind: "government", interest: 50000, security: "Floating Rate Savings Bonds 2020" }]);
+  assert.deepEqual(r.perPayer, [0, 0, 5000]);
+  assert.ok(r.uses.includes("tax.2026-27.tds.government"));
+});
+
 test("bad payers are refused", () => {
   assert.throws(() => tds("below60", [{ kind: "rent", interest: 1 }]), /Unknown payer kind/);
   assert.throws(() => tds("below60", [{ kind: "bond", interest: -1 }]), /0 or more/);
@@ -37,7 +44,8 @@ test("advance tax: seniors without business income pay none; others pay by four 
   const adv = (ageBand, taxAfterTds, hasBusinessIncome = false) => tax.advanceTax({ taxYear: "2026-27", ageBand, taxAfterTds, hasBusinessIncome }, R26).instalments;
   assert.deepEqual(adv("60to79", 50000), []);
   assert.equal(adv("60to79", 50000, true).length, 4);
-  assert.deepEqual(adv("below60", 10000), []);
+  assert.deepEqual(adv("below60", 9999), []);
+  assert.equal(adv("below60", 10000).length, 4, "Rs 10,000 or more: the old s.208 wording, read as the costlier edge");
   assert.deepEqual(adv("below60", 40000).map((i) => [i.date, Math.round(i.amount)]),
     [["2026-06-15", 6000], ["2026-09-15", 12000], ["2026-12-15", 12000], ["2027-03-15", 10000]]);
 });

@@ -17,7 +17,7 @@ import { slabTax, basicExemption } from "./slabs.mjs";
  * @typedef {object} Holder
  * @property {"individual" | "huf"} kind
  * @property {"below60" | "60to79" | "80plus"} [ageBand]  required for an individual
- * @property {boolean} [resident]  defaults to true; only residents get the rebate
+ * @property {boolean} [resident]  defaults to true; version 1 refuses a non-resident
  * @property {Income} income
  * @property {number} [oldRegimeDeductions]  other deductions allowed only in the old regime
  *
@@ -64,6 +64,7 @@ export function taxUnder(holder, regime, rulesFile) {
   if (regime !== "new" && regime !== "old") throw new Error(`Unknown regime: ${regime}`);
   const R = rulesFile.rules, uses = new Set();
   const use = (/** @type {string} */ id) => { uses.add(`tax.${rulesFile.taxYear}.${id}`); return R[id].value; };
+  if (holder.resident === false && use("residents-only")) throw new Error("Version 1 plans for resident holders only");
   const exact = compute(holder, regime, use, false);
   const rounded = compute(holder, regime, use, true);
   return { ...exact, taxRounded: rounded.tax, uses: [...uses].sort() };
@@ -96,12 +97,20 @@ function compute(holder, regime, use, round, cut = 0) {
   // Special-rate gains, after the 1.25 lakh equity exemption.
   const eqL = use("gains.equity-long"), bdL = use("gains.bond-long"), eqS = use("gains.equity-short");
   let gains = { equityLong: g("equityLong"), bondLong: g("bondLong"), equityShort: g("equityShort") };
-  if (cut > 0) {   // income at a surcharge threshold: take the cut from slab income first, then from gains
-    const fromSlab = Math.min(cut, slabIncome); slabIncome -= fromSlab; let left = cut - fromSlab;
-    for (const k of /** @type {const} */ (["equityShort", "bondLong", "equityLong"])) { const t = Math.min(left, gains[k]); gains[k] -= t; left -= t; }
+  if (cut > 0) {   // income at a surcharge threshold: take the cut off in the order of the reading (gains first)
+    let left = cut;
+    for (const k of use("surcharge.relief-cut-order")) {
+      if (k === "slab") { const t = Math.min(left, slabIncome); slabIncome -= t; left -= t; }
+      else { const t = Math.min(left, gains[/** @type {keyof typeof gains} */ (k)]); gains[/** @type {keyof typeof gains} */ (k)] -= t; left -= t; }
+    }
   }
-  const gainsGross = gains.equityLong + gains.bondLong + gains.equityShort;
-  slabIncome = r10(slabIncome);
+  let gainsGross = gains.equityLong + gains.bondLong + gains.equityShort;
+  if (round) {   // total income rounded to the nearest Rs 10; the difference goes to slab income, or the largest gain
+    const diff = r10(slabIncome + gainsGross) - (slabIncome + gainsGross);
+    if (slabIncome + diff >= 0 && (slabIncome > 0 || gainsGross === 0)) slabIncome += diff;
+    else { const k = /** @type {keyof typeof gains} */ (Object.keys(gains).reduce((a, b) => (gains[/** @type {keyof typeof gains} */ (b)] > gains[/** @type {keyof typeof gains} */ (a)] ? b : a))); gains[k] = Math.max(0, gains[k] + diff); }
+    gainsGross = gains.equityLong + gains.bondLong + gains.equityShort;
+  }
   const totalIncome = slabIncome + gainsGross;
   /** @type {Record<string, number>} */
   const taxable = { equityLong: Math.max(0, gains.equityLong - eqL.exemption), bondLong: Math.max(0, gains.bondLong - bdL.exemption), equityShort: gains.equityShort };
@@ -115,7 +124,7 @@ function compute(holder, regime, use, round, cut = 0) {
   // Slab tax and the rebate, which offsets slab tax only.
   const sTax = slabTax(slabIncome, regime, band, rules);
   let rebate = 0;
-  if (individual && holder.resident !== false) {
+  if (individual) {
     const rb = use(regime === "new" ? "rebate.new" : "rebate.old");
     if (gainsGross > 0) use("rebate.slab-tax-only");
     if (totalIncome <= rb.limit) rebate = Math.min(rb.max, sTax);
