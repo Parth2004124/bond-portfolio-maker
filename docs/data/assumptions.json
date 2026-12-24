@@ -811,6 +811,67 @@
         "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
         "checked": "2026-12-24"
       }
+    },
+    {
+      "id": "feeds.jump-limits",
+      "label": "Largest move a refreshed figure may make and still publish itself",
+      "value": {
+        "gsec.10y": 0.005,
+        "fd.sbi-senior-5-10y": 0.005,
+        "cpi.yoy": 0.01,
+        "nav.uti-nifty50": "10% in a day",
+        "scss.rate": "any change is held",
+        "bond yield": 0.01,
+        "auction yield": 0.005
+      },
+      "unit": "a year, as a fraction, unless stated",
+      "kind": "default",
+      "reason": "Parth's decision 7: a clean refresh publishes itself; a figure with no limit never does",
+      "source": {
+        "title": "Family Investment Planner blueprint, Data feeds and how they refresh; Parth's decision 7 (23 Dec 2026)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "feeds.staleness",
+      "label": "How old a figure may be before the plan stops using it",
+      "value": {
+        "bond offers": 3,
+        "gsec curve": 10,
+        "fd rates": 45,
+        "equity NAVs": 10,
+        "cpi": 45,
+        "scss": "end of its quarter"
+      },
+      "unit": "days",
+      "kind": "default",
+      "reason": "The data gate's limits; a stale figure is named and no plan that depends on it is produced",
+      "source": {
+        "title": "Family Investment Planner blueprint, Data feeds and how they refresh; Parth's decision 7 (23 Dec 2026)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "feeds.site-terms",
+      "label": "What each fetched site's terms allow",
+      "value": {
+        "AMFI NAV file": "a once-a-day private fetch fits",
+        "mfapi.in": "a once-a-day private fetch fits",
+        "SBI FD rates": "off: written approval needed before its content is shown",
+        "Indian Bank small savings rates": "off: written approval needed before its content is shown",
+        "corporate bond offers": "by hand: no platform offers a public API",
+        "Wint Wealth": "never read"
+      },
+      "unit": "by site",
+      "kind": "default",
+      "reason": "Read before the first live run (fault-finder F10-02). The family page is public, so a site whose terms need approval before display is not fetched; its figures go in by hand from a source that may be shown, until Parth decides",
+      "source": {
+        "title": "Terms check for the data feeds (24 Dec 2026)",
+        "url": "https://claude.ai/artifact/49X4XAqrgSm8Ut7Yu8z6oi",
+        "checked": "2026-12-24"
+      }
     }
   ]
 }
