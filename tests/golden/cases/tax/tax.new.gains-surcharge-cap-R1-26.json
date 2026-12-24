@@ -9,7 +9,7 @@
     "income": {
       "slabOther": 0,
       "salaryOrPension": 5075000,
-      "equityLTCG": 20000000
+      "equityLong": 20000000
     }
   },
   "expected": {
@@ -20,5 +20,5 @@
   "working": "Salary taxable 50L: 10,80,000 x 1.25; equity gain 2Cr less 1.25L = 1,98,75,000 x 12.5% = 24,84,375, surcharge capped at 15%: x 1.15; total x 1.04",
   "workedBy": "hand, from the slab tables (blueprint)",
   "source": "blueprint, fault round 1 (R1-26), checked by the blueprint writer",
-  "status": "waiting"
+  "status": "active"
 }
