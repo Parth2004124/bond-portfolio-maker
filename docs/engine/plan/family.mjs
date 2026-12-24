@@ -48,6 +48,7 @@ export function pickToHoldings(picked, offers, settle) {
   return picked.map((p) => {
     const o = offers.find((q) => q.id === p.id);
     if (!o) throw new Error(`No offer ${p.id}`);
+    if (o.kind === "scss") return { ...scssHolding(p.holder, p.lots * o.lotFace, settle, /** @type {number} */ (o.coupon)), startValue: p.amount };
     const gainPerLot = Math.max(0, o.lotFace - (o.lotFace * o.price) / 100);
     const flows = o.kind === "tbill"
       ? [{ date: o.maturity, interest: gainPerLot * p.lots, principal: (o.lotFace * o.price * p.lots) / 100 }]
@@ -57,8 +58,10 @@ export function pickToHoldings(picked, offers, settle) {
         const short = f.principal > 0 && gainPerLot > 0 && !long ? gainPerLot : 0;
         return { date: f.date, interest: (f.interest + short) * p.lots, principal: (f.principal - short) * p.lots, ...(long ? { gain: gainPerLot * p.lots } : {}) };
       });
-    const payer = o.kind === "corporate" ? { id: o.issuer, kind: /** @type {const} */ ("bond") } : { id: o.id, kind: /** @type {const} */ ("government"), security: o.id };
-    return { id: `${p.id}@${p.holder}`, owner: p.holder, flows, taxKind: "slabOther", payer, issuer: o.issuer, kind: o.kind, startValue: p.amount };
+    // TDS: a company's interest is cut as bond interest, a bank's as deposit interest, government paper's not at all
+    const payer = o.kind === "corporate" ? { id: o.issuer, kind: /** @type {const} */ ("bond") } : o.kind === "fd" ? { id: o.issuer, kind: /** @type {const} */ ("deposit") }
+      : { id: o.id, kind: /** @type {const} */ ("government"), security: o.id };
+    return { id: `${p.id}@${p.holder}`, owner: p.holder, flows, taxKind: o.kind === "fd" ? "seniorDepositInterest" : "slabOther", payer, issuer: o.issuer, kind: o.kind, startValue: p.amount };
   });
 }
 
@@ -100,7 +103,7 @@ export function familyProjection(x) {
   for (const id of ids) if (a.perHolder[id].scss > 0) holdings.push(scssHolding(id, a.perHolder[id].scss, x.start, x.scssRate));
   holdings.push(...(x.bonds ?? []));
   // each holder's safe money not in SCSS or bonds stays as cash (or an FD) in their name
-  const cashBy = Object.fromEntries(ids.map((id) => [id, Math.max(0, a.perHolder[id].rest - (x.bonds ?? []).filter((b) => b.owner === id).reduce((s, b) => s + (b.startValue ?? 0), 0))]));
+  const cashBy = Object.fromEntries(ids.map((id) => [id, (a.perHolder[id].cash ?? 0) + Math.max(0, a.perHolder[id].rest - (x.bonds ?? []).filter((b) => b.owner === id).reduce((s, b) => s + (b.startValue ?? 0), 0))]));
   const opening = Object.values(cashBy).reduce((s, v) => s + v, 0);
   const owners = Object.fromEntries(ids.map((id) => [id, opening > 0 ? cashBy[id] / opening : a.perHolder[id].money / (a.invested || 1)]));
   const lots = ids.filter((id) => a.perHolder[id].equity > 0).map((id) => ({ holder: id, cost: a.perHolder[id].equity }));

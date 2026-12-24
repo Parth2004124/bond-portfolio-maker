@@ -18,3 +18,4 @@ export * as equity from "./instruments/equity.mjs";
 export * as allocate from "./plan/allocate.mjs";
 export * as family from "./plan/family.mjs";
 export * as stress from "./plan/stress.mjs";
+export * as familySolve from "./plan/family-solve.mjs";

@@ -46,23 +46,26 @@ test("required behaviour 2: equal yields rank alike for a 0% holder; for a 31.2%
   assert.ok(picker.lotValue(disc, thirty, base()) / picker.lotCost(disc) > picker.lotValue(par, thirty, base()) / picker.lotCost(par));
 });
 
-test("accrued interest is paid on top of the price and set off against the first coupon (a reading)", () => {
+test("accrued interest is paid on top of the price, and the first coupon is taxed in full (the costlier reading)", () => {
   const b = corp("ACC", "Acc Co", 0.12, "2027-12-24", { frequency: "annual", lotFace: 100, accrued: 3 });
   assert.equal(picker.lotCost(b), 103);
   const f = picker.netFlows(b, holder("t", 0.3), "2026-12-24");
-  near(f[0].amount, 12 + 100 - (12 - 3) * 0.3);
+  near(f[0].amount, 12 + 100 - 12 * 0.3);
   const tb = { id: "TB", issuer: "Government of India", kind: /** @type {const} */ ("tbill"), lotFace: 100, price: 98, coupon: null, frequency: /** @type {const} */ ("maturity"), maturity: "2027-06-24" };
   near(picker.netFlows(tb, holder("t", 0.3), "2026-12-24")[0].amount, 100 - 2 * 0.3);   // a T-bill's discount at slab
   const prem = corp("PREM", "Prem Co", 0.12, "2028-12-24", { frequency: "annual", lotFace: 100, price: 104 });
   near(picker.netFlows(prem, holder("t", 0.3), "2026-12-24").at(-1).amount, 12 * 0.7 + 100);   // no relief for the premium
 });
 
-test("vetoes: late maturity, an HUF and government paper, a low rating, an unverified rating without a haircut", () => {
+test("vetoes: late maturity, an HUF and SDLs or small government lots, a low rating, an unverified rating without a haircut", () => {
   const x = base({ horizon: "2028-12-31", minRating: "AA" });
   const huf = { ...holder("h", 0.3), kind: /** @type {const} */ ("huf") };
   assert.match(String(picker.veto(corp("L", "L Co", 0.1, "2030-01-01"), holder("a", 0), x)), /matures after/);
   assert.match(String(picker.veto(corp("M", "M Co", 0.1, "2026-01-01"), holder("a", 0), x)), /already matured/);
-  assert.match(String(picker.veto({ ...corp("G", "GoI", 0.07, "2028-01-01"), kind: "gsec" }, huf, x)), /Retail Direct/);
+  // an HUF buys T-bills and G-secs by an exchange bid (P9-04), but not SDLs, and not below Rs 10,000 face a lot
+  assert.equal(picker.veto({ ...corp("G", "GoI", 0.07, "2028-01-01"), kind: "gsec", lotFace: 10000 }, huf, x), null);
+  assert.match(String(picker.veto({ ...corp("S", "Kerala", 0.075, "2028-01-01"), kind: "sdl", lotFace: 10000 }, huf, x)), /not SDLs/);
+  assert.match(String(picker.veto({ ...corp("T", "GoI", 0, "2027-01-01"), kind: "tbill", lotFace: 100 }, huf, x)), /starts at Rs 10,000 face/);
   assert.match(String(picker.veto(corp("A", "A Co", 0.1, "2028-01-01", { rating: "CRISIL A" }), holder("a", 0), x)), /below AA/);
   assert.match(String(picker.veto(corp("U", "U Co", 0.1, "2028-01-01", { rating: "CARE AA", agency: "CARE" }), holder("a", 0), x)), /unverified/);
   assert.match(String(picker.veto(corp("Z", "Z Co", 0.1, "2028-01-01", { price: 0 }), holder("a", 0), x)), /no price/);
@@ -105,13 +108,19 @@ test("unverified ratings, with a haircut given, stay within 5% per issuer and 10
   for (const h of unv) assert.ok(h.amount <= 50000 + 1e-6);
 });
 
-test("each holder's own money is a ceiling, an HUF gets no government paper, and money left is reported", () => {
+test("each holder's own money is a ceiling, an HUF's G-secs carry the broker note and no SDLs, and money left is reported", () => {
   const huf = { ...holder("huf", 0.3), kind: /** @type {const} */ ("huf"), money: 200000 };
   const r = picker.pickBonds(base({ offers: MANY, money: 1000000, holders: [holder("a", 0, { money: 300000 }), huf] }), highs);
   assert.ok(r.holdings.filter((h) => h.holder === "a").reduce((s, h) => s + h.amount, 0) <= 300000 + 1e-6);
-  assert.ok(r.holdings.filter((h) => h.holder === "huf").every((h) => h.kind === "corporate"));
+  assert.ok(r.holdings.filter((h) => h.holder === "huf").every((h) => h.kind === "corporate" || h.kind === "gsec"));
+  for (const h of r.holdings) assert.equal(/** @type {any} */ (h).note === picker.HUF_BID.note, h.holder === "huf" && h.kind === "gsec");
   assert.ok(r.leftover >= 500000 - 1e-6);
-  assert.ok(r.excluded.some((e) => e.holder === "huf" && /Retail Direct/.test(e.reason)));
+  assert.ok(r.excluded.some((e) => e.holder === "huf" && /not SDLs/.test(e.reason)));
+  // an HUF alone, with only a G-sec on offer: held up to Rs 2 crore face of that security
+  const big = picker.pickBonds(base({ offers: [MANY.find((o) => o.id === "G1")], money: 30000000, holders: [{ ...holder("huf", 0.3), kind: /** @type {const} */ ("huf") }],
+    limits: { ...base().limits, bands: [{ from: 0, perBond: 1, perIssuer: 1 }] } }), highs);
+  assert.equal(big.holdings[0]?.lots, 2000);
+  assert.ok(big.uses.includes("picker.huf-exchange-bid"));
 });
 
 test("lots on offer cap the purchase; nothing to buy leaves all the money over; bad input is refused", () => {
@@ -184,4 +193,61 @@ test("a discount bond maturing on the same date a year on is short-term: its gai
   assert.equal(at("2027-12-24"), 10000 - 1000 * 0.052);          // the same date a year on: short-term, slab
   assert.equal(at("2027-12-25"), 10000 - 1000 * 0.13);           // a day later: long-term, the costlier 13%
   assert.ok(picker.netFlows(o, h, "2026-12-24").length === 1);
+});
+
+test("cash needed by date (P9-02): a short option is bought to pay a date that a long bond can't", () => {
+  const tbill = { id: "TB", issuer: "Government of India", kind: /** @type {const} */ ("tbill"), lotFace: 10000, price: 98, coupon: null, frequency: /** @type {const} */ ("maturity"), maturity: "2027-03-24" };
+  const long = corp("L1", "Long Co", 0.1, "2030-12-24", { frequency: "annual" });
+  const needs = [{ date: "2027-03-31", amount: 100000 }];
+  const x = base({ offers: [tbill, long, corp("L2", "Long Two", 0.1, "2030-12-24", { frequency: "annual" }), corp("L3", "Long Three", 0.1, "2030-12-24", { frequency: "annual" })],
+    holders: [holder("p", 0)], money: 300000, needs });
+  const r = picker.pickBonds(x, highs);
+  const t = r.holdings.find((h) => h.id === "TB");
+  assert.ok(t && t.lots >= 10, "the T-bill pays the March need");
+  assert.equal(r.needsMet, true);
+  assert.ok(r.uses.includes("picker.cash-needs"));
+  // without the need, the picker takes only the better-paying long bonds
+  const free = picker.pickBonds({ ...x, needs: undefined }, highs);
+  assert.ok(!free.holdings.some((h) => h.id === "TB"));
+  // the table: the need less the T-bill's maturity grown to the date, start cash capped to needs before the first repayment
+  const { cols } = picker.columns(x);
+  const nt = /** @type {any} */ (picker.needsTable(cols, x));
+  assert.equal(nt.rows.length, 1);
+  assert.equal(nt.firstPayment, "2027-03-24");
+  assert.equal(nt.cap, 0);
+  assert.equal(picker.cashNeeded(nt, cols.map((c) => (c.o.id === "TB" ? 10 : 0))), 0);
+  assert.equal(picker.cashNeeded(nt, cols.map(() => 0)), Infinity);
+  assert.equal(picker.cashNeeded(null, []), 0);
+  const broken = picker.limitBroken(cols, cols.map(() => 0), x, { lo: 0, hi: Infinity, perBond: 1, perIssuer: 1 });
+  assert.equal(broken?.limit, "cash needed by date");
+  // with the cap lifted, start cash can pay it instead, and idle cash still costs the objective
+  const lifted = picker.pickBonds({ ...x, offers: [long], cashCap: Infinity }, highs);
+  assert.equal(lifted.needsMet, true);
+  assert.ok(/** @type {number} */ (lifted.startCash) >= 100000 / 1.1);
+  // too little money for the need: no pick meets it
+  const none = picker.pickBonds({ ...x, money: 50000 }, highs);
+  assert.equal(none.needsMet, false);
+});
+
+test("an SCSS deposit is an option for its own holder only, paid on the scheme's quarter dates", () => {
+  const s = { id: "scss-p", issuer: "SCSS", kind: /** @type {const} */ ("scss"), onlyFor: "p", lotFace: 1000, price: 100, coupon: 0.082, frequency: /** @type {const} */ ("quarterly"), maturity: "2031-12-24", maxLots: 3000 };
+  const f = picker.offerFlows(s, "2026-12-24");
+  assert.equal(f[0].date, "2027-01-01");
+  assert.equal(f.at(-1)?.principal, 1000);
+  assert.equal(picker.veto(s, holder("q", 0), base()), "only its own holder may hold it");
+  assert.equal(picker.veto(s, holder("p", 0), base()), null);
+  assert.equal(picker.lotLoss(s, base()), 0);
+  const r = picker.pickBonds(base({ offers: [s], holders: [holder("p", 0), holder("q", 0)], money: 5000000 }), highs);
+  assert.deepEqual(r.holdings.map((h) => [h.holder, h.lots]), [["p", 3000]]);
+});
+
+test("fixed inflows beside the picker count towards each date after their holder's tax", () => {
+  const long = corp("L1", "Long Co", 0.1, "2030-12-24", { frequency: "annual" });
+  const x = base({ offers: [long], holders: [holder("p", 0.3)], money: 100000, needs: [{ date: "2027-01-31", amount: 7000 }],
+    fixedInflows: [{ date: "2027-01-01", interest: 10000, principal: 0, holder: "p" }, { date: "2027-01-02", interest: 1000, principal: 0, holder: "nobody" }] });
+  const { cols } = picker.columns(x);
+  const nt = /** @type {any} */ (picker.needsTable(cols, x));
+  // 7,000 needed less 7,000 (10,000 after 30%) and 700 (an unknown holder at the highest rate), grown to the date
+  assert.ok(nt.rows[0].rhs < 0 && nt.rows[0].rhs > -800);
+  assert.equal(nt.firstPayment, "2027-01-01");
 });

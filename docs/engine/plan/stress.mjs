@@ -94,7 +94,7 @@ export function oneParentFrom(x, d) {
 export const COSTLIER_READINGS = Object.freeze([
   { id: "tax.rebate.relief-with-gains", what: "no rebate relief when gains push income past Rs 12 lakh (in each tax year's rules file)" },
   { id: "picker.discount-gain", what: "a discount gain held to maturity at the costlier of 12.5% and slab" },
-  { id: "picker.accrued-setoff", what: "the projection taxes each coupon in full, with no set-off of accrued interest bought" },
+  { id: "picker.accrued-setoff", what: "each coupon taxed in full, with no set-off of accrued interest bought, in the picker and the projection" },
   { id: "equity.losses", what: "equity losses not set against gains" },
 ]);
 

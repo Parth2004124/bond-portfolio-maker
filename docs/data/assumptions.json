@@ -464,16 +464,17 @@
     },
     {
       "id": "picker.accrued-setoff",
-      "label": "Accrued interest paid on purchase is set off against the first coupon for tax",
-      "value": true,
-      "unit": "yes or no",
+      "label": "Accrued interest paid on purchase, for tax",
+      "value": "not set off: each coupon is taxed in full, in the picker and the projection",
+      "unit": "method",
       "kind": "reading",
       "caPoint": true,
       "source": {
         "title": "Application plan, step 6 (bond picker)",
         "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
         "checked": "2026-12-24"
-      }
+      },
+      "note": "The costlier reading until a CA confirms whether the accrued interest bought can be set off against the first coupon (fault-finder note on PR #8)"
     },
     {
       "id": "picker.tbill-discount",
@@ -726,6 +727,88 @@
       "source": {
         "title": "Family Investment Planner blueprint, module 4",
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.capital-loop",
+      "label": "How the capital and the bond choice are solved together",
+      "value": "from the flat-yield capital at the first guess, halved until a plan built at it fails; each round builds the plan with a fresh pick and its own reserve, finds the least scale of that plan that works, and rebuilds at the new capital, until the capital moves by less than Rs 1 (at most 50 rounds); the answer is checked as built, with whole lots, and raised until it works",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Required behaviour 1: the bond choice and the capital settle together and the starting guess doesn't change the answer; starting below the answer keeps the rounds from stopping at a plan that works but isn't the least",
+      "source": {
+        "title": "Family Investment Planner blueprint, required behaviour 1 and 3",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.reserve",
+      "label": "Cash reserve held before SCSS and bonds",
+      "value": "the least cash that keeps every month's cash at zero or more with the plan's holdings, raised round by round until no month runs short",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Required behaviour 3: an explicit reserve covers the months before the holdings pay, and is shown as a line in the portfolio",
+      "source": {
+        "title": "Family Investment Planner blueprint, required behaviour 1 and 3",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.cash-needs",
+      "label": "Cash the plan needs by each date",
+      "value": "the picker meets the income and dated outflows on every date from the options' flows after tax, SCSS beside it and start cash; start cash is limited to the needs before the first payment, unless the options on offer can't meet the dates without more, which the plan then flags; the whole plan without equity, the year to the first refill with it",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Fault-finder P9-02: a use-up plan put most of its money in cash; split and maturities are chosen together (decision 5A)",
+      "source": {
+        "title": "Application plan, step 7b, after fault-finder point P9-02",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.cash-rate",
+      "label": "What idle cash is worth in the picker's choice",
+      "value": 0.03,
+      "unit": "a year, before tax",
+      "kind": "default",
+      "reason": "Money left as cash sits in a savings account, not at the reinvestment rate, so the picker counts it at this rate and prefers a T-bill, an FD or a short bond; the cash rows and the projection still grow cash at the reinvestment rate, so they agree on what the money can pay",
+      "source": {
+        "title": "Application plan, step 7b, after fault-finder point P9-02",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.huf-exchange-bid",
+      "label": "An HUF buys T-bills and G-secs by an exchange bid",
+      "value": {
+        "minFace": 10000,
+        "maxFacePerSecurity": 20000000,
+        "holdToMaturity": true
+      },
+      "unit": "rupees of face per security",
+      "kind": "default",
+      "reason": "RBI Retail Direct is for individuals, so an HUF bids non-competitively through an exchange (NSE goBID, BSE or a broker) from its own demat account at the auction's average price; Parth chose to allow this in version 1. A broker's check comes first, its charges weren't researched, and selling before maturity isn't confirmed for an HUF, so such a line is held to maturity",
+      "source": {
+        "title": "Research dossier, module 14, the HUF's route to G-secs, T-bills and SDLs; Parth's decision on fault-finder point P9-04",
+        "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.needs-margin",
+      "label": "Margin on each dated need given to the picker",
+      "value": 0.0025,
+      "unit": "share of each need",
+      "kind": "default",
+      "reason": "The picker takes tax at each holder's top rate on each flow's date and grows cash at the reinvestment rate after that tax, while the projection works the tax a year at a time; with whole lots the two can be a few hundred rupees apart on the tightest dates, so a plan the picker passes could run short by that much. A quarter of a percent covers the gaps found; the monthly check still decides whether the plan works",
+      "source": {
+        "title": "Application plan, step 7b, after fault-finder point P9-03",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
         "checked": "2026-12-24"
       }
     }

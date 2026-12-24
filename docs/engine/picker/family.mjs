@@ -5,8 +5,7 @@
 // (pickWithTax) settles; and every split is scored by the tax engine itself on the final pick. Only a
 // settled pick can be the plan.
 import { pickWithTax } from "./rates.mjs";
-import { lotCost, lotLoss } from "./bond-picker.mjs";
-import { cashFlows } from "../instruments/bond.mjs";
+import { lotCost, lotLoss, offerFlows } from "./bond-picker.mjs";
 import { daysBetween, heldMoreThan12Months, taxYearDates, taxYearOf } from "../core/dates.mjs";
 import { bestRegime, taxUnder } from "../tax/holder.mjs";
 import { rulesFor } from "../tax/rules.mjs";
@@ -33,8 +32,8 @@ export function otherTotal(x, h) {
  */
 
 /**
- * The income a pick gives each holder in each tax year, by tax category: coupons (less accrued interest
- * bought) and a T-bill's discount at slab, a gain below face held more than 12 months as a long-term bond
+ * The income a pick gives each holder in each tax year, by tax category: coupons in full (no set-off of
+ * accrued interest bought, the costlier reading) and a T-bill's discount at slab, a gain below face held more than 12 months as a long-term bond
  * gain, a shorter one at slab.
  * @param {FamilyInput} x @param {Array<{ id: string, holder: string, lots: number }>} holdings
  */
@@ -49,11 +48,8 @@ export function incomeByYear(x, holdings) {
     };
     const gain = o.lotFace - (o.lotFace * o.price) / 100;
     if (o.kind === "tbill") { add(o.maturity, "slabOther", gain); continue; }
-    let accrued = (o.lotFace * (o.accrued ?? 0)) / 100;
-    for (const f of cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, x.settle)) {
-      const off = Math.min(accrued, f.interest);
-      accrued -= off;
-      add(f.date, "slabOther", f.interest - off);
+    for (const f of offerFlows(o, x.settle)) {
+      add(f.date, "slabOther", f.interest);
       if (f.principal > 0 && gain > 0) add(f.date, heldMoreThan12Months(x.settle, f.date) ? "bondLong" : "slabOther", gain);
     }
   }
@@ -93,8 +89,7 @@ export function familyValue(x, holdings) {
   let v = 0;
   for (const h of holdings) {
     const o = /** @type {Offer} */ (x.offers.find((q) => q.id === h.id));
-    const flows = o.kind === "tbill" ? [{ date: o.maturity, interest: 0, principal: o.lotFace }]
-      : cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, x.settle);
+    const flows = offerFlows(o, x.settle);
     v += h.lots * (flows.reduce((a, f) => a + (f.interest + f.principal) * df(f.date), 0) - lotCost(o) - lotLoss(o, x));
   }
   for (const years of Object.values(addedTax(x, holdings))) for (const [y, t] of Object.entries(years)) v -= t * df(taxYearDates(y).end);
