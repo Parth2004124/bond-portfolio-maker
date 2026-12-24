@@ -33,10 +33,21 @@ export function nextSteps(c, r) {
 }
 
 /**
- * The main risks: the stress cases the plan doesn't survive, worst first.
+ * The main risks: the worst case first, whether or not the plan survives it (the blueprint's explanation
+ * leads with the worst stress result, fault-finder P13-01), then the other cases the plan doesn't survive,
+ * worst first.
  * @param {{ rows: any[] }} stress
  */
 export function mainRisks(stress) {
-  return stress.rows.filter((x) => x.applies && !x.ok && x.id !== "worst" && !/^reinvest-\d/.test(x.id))
-    .sort((a, b) => (a.margin ?? 0) - (b.margin ?? 0)).map((x) => ({ label: x.label, margin: x.margin, firstShortfall: x.firstShortfall }));
+  const pick = (/** @type {any} */ x) => ({ id: x.id, label: x.label, ok: x.ok, margin: x.margin, firstShortfall: x.firstShortfall });
+  const worst = stress.rows.find((x) => x.id === "worst" && x.applies);
+  const rest = stress.rows.filter((x) => x.applies && !x.ok && x.id !== "worst" && !/^reinvest-\d/.test(x.id))
+    .sort((a, b) => (a.margin ?? 0) - (b.margin ?? 0)).map(pick);
+  return [...(worst ? [pick(worst)] : []), ...rest];
 }
+
+/**
+ * The figures a report rests on that are past their validTo on the day it is printed (fault-finder P13-02).
+ * @param {Array<{ label: string, stale: boolean, validTo: string | null }>} rows  from assumptionRows
+ */
+export const staleFigures = (rows) => rows.filter((r) => r.stale).map((r) => ({ label: r.label, validTo: /** @type {string} */ (r.validTo) }));

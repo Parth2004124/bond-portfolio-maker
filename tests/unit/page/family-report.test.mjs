@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { shownValue, editable, withOverrides, assumptionRows } from "../../../docs/family/assumptions.mjs";
-import { nextSteps, mainRisks } from "../../../docs/family/report.mjs";
+import { nextSteps, mainRisks, staleFigures } from "../../../docs/family/report.mjs";
 import { defaultCase, parseCase, caseText } from "../../../docs/family/case.mjs";
 import { createRegistry, tax } from "../../../docs/engine/index.mjs";
 import { R26 } from "../../helpers/tax.mjs";
@@ -70,5 +70,15 @@ test("the main risks are the stress cases the plan doesn't survive, worst first"
     { id: "worst", label: "Worst", applies: true, ok: false, margin: -2000000 },
     { id: "reinvest-5", label: "At 5%", applies: true, ok: false, margin: -3000000 },
   ];
-  assert.deepEqual(mainRisks({ rows }).map((x) => x.label), ["Lower", "Fall"]);
+  // the worst case leads, whether or not the plan survives it (P13-01); the reinvestment table stays out
+  assert.deepEqual(mainRisks({ rows }).map((x) => x.label), ["Worst", "Lower", "Fall"]);
+  const survives = rows.map((x) => (x.id === "worst" ? { ...x, ok: true, margin: 5000 } : x));
+  assert.deepEqual(mainRisks({ rows: survives })[0], { id: "worst", label: "Worst", ok: true, margin: 5000, firstShortfall: undefined });
+  assert.deepEqual(mainRisks({ rows: rows.filter((x) => x.id !== "worst") }).map((x) => x.label), ["Lower", "Fall"]);
+});
+
+test("a report printed after a figure's date names it as out of date (P13-02)", () => {
+  const rows = assumptionRows(REG, ["scss.rate", "plan.reinvest-rate"], "2027-01-05");
+  assert.deepEqual(staleFigures(rows), [{ label: REG.get("scss.rate").label, validTo: "2026-12-31" }]);
+  assert.deepEqual(staleFigures(assumptionRows(REG, ["scss.rate"], "2026-12-24")), []);
 });

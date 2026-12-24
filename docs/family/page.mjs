@@ -9,7 +9,7 @@ import { personFacts, protect, whoseName } from "./screens.mjs";
 import { rs, pct, esc, day } from "./format.mjs";
 import { readOffers, familySpec, capitalNeeded, incomePossible, stressRows } from "./plan.mjs";
 import { assumptionRows, withOverrides } from "./assumptions.mjs";
-import { nextSteps, mainRisks } from "./report.mjs";
+import { nextSteps, mainRisks, staleFigures } from "./report.mjs";
 
 const app = /** @type {HTMLElement} */ (document.getElementById("app"));
 const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -216,6 +216,9 @@ function assumptionsTable(ids) {
 function reportOut() {
   if (!last || last.error || !last.result) return `<p class="hint">Work out the plan first.</p>`;
   const r = last.result, steps = nextSteps(c, r), risks = mainRisks(last.stress);
+  const stale = staleFigures(assumptionRows(reg(), [...(r.uses ?? []), ...(last.stress?.uses ?? []), "plan.reinvest-rate", "equity.return", "scss.rate", "credit.recovery", "plan.safe-years"], today));
+  const riskLine = (/** @type {any} */ x) => `${esc(x.id === "worst" ? `Worst case, all together (${x.label.replace(/^Worst case: /, "")})` : x.label)}: ${
+    x.ok ? `the plan survives, with ${rs(x.margin ?? 0)} to spare` : x.firstShortfall ? `cash runs short from ${esc(day(x.firstShortfall))}` : `ends ${rs(-(x.margin ?? 0))} short of the target`}`;
   const who = { parents: "each parent, by Parth's gift", self: "Parth's own name", huf: "the HUF" }[c.plan.route];
   return `<p><button type="button" class="ghost" id="printReport">Print or save as PDF</button></p>
     <div class="printable">
@@ -224,7 +227,8 @@ function reportOut() {
     <p>${last.direction === "need" ? `For ${rs(c.goal.monthly)} a month after tax` : `From ${rs(c.goal.capital)}`}, for ${c.goal.years} years, ${c.goal.keep ? "keeping the capital" : "using the capital up"}${c.goal.growth > 0 ? `, rising ${pct(c.goal.growth)} a year` : ""}, held in ${esc(who)}.</p>
     ${last.forCase !== caseText(c) ? `<div class="stop">The case has changed since this plan was worked out.</div>` : ""}
     <h3>Where the money goes</h3><table class="t"><tbody>${r.lines.map((/** @type {any} */ l) => `<tr><td>${esc(l.label)}</td><td class="r num">${rs(l.amount)}</td></tr>`).join("")}</tbody></table>
-    <h3>Main risks</h3>${risks.length ? `<ul class="reasons">${risks.slice(0, 4).map((x) => `<li>${esc(x.label)}: ${x.firstShortfall ? `cash runs short from ${esc(day(x.firstShortfall))}` : `ends ${rs(-(x.margin ?? 0))} short of the target`}</li>`).join("")}</ul>` : "<p>The plan survives every stress case.</p>"}
+    ${stale.length ? `<div class="stop">Out of date on ${esc(day(today))}: ${stale.map((x) => `${esc(x.label)} (good to ${esc(day(x.validTo))})`).join("; ")}. Enter the current figure in step 8 and work the plan out again.</div>` : ""}
+    <h3>Main risks</h3>${risks.length ? `<ul class="reasons">${risks.slice(0, 5).map((x) => `<li>${riskLine(x)}</li>`).join("")}</ul>` : "<p>The plan survives every stress case.</p>"}
     <h3>Next steps</h3><ol class="reasons">${steps.map((x) => `<li>${esc(x.text)}${x.ca ? ` ${mark("reading")}` : ""}</li>`).join("")}</ol>
     </div>`;
 }
@@ -238,7 +242,7 @@ function stressOut() {
   return `<p class="lead">Each case is run month by month on the same plan. "Short" means a month whose cash would run out.</p>
     <div class="scroll"><table class="t"><thead><tr><th>Case</th><th>Survives</th><th class="r">Left at the end, against the target</th><th>First month short</th></tr></thead><tbody>${s.rows.map((/** @type {any} */ x) =>
       `<tr><td>${esc(x.label)}</td><td>${x.applies ? (x.ok ? "Yes" : "No") : `does not apply: ${esc(x.why ?? "")}`}</td><td class="r num ${x.applies && x.margin < 0 ? "neg" : ""}">${x.applies ? rs(x.margin) : "-"}</td><td>${x.firstShortfall ? day(x.firstShortfall) : "-"}</td></tr>`).join("")}</tbody></table></div>
-    <p class="hint">Not modelled yet: a parent dying mid-plan, on the page (the engine's case is in review).</p>${based(s.uses)}`;
+    ${based(s.uses)}`;
 }
 
 function workOut() {
@@ -248,7 +252,7 @@ function workOut() {
     /** @type {any} */
     const result = c.direction === "need" ? capitalNeeded(spec, highs) : incomePossible(spec, highs, c.goal.capital);
     if (result.ok === false && c.direction === "have") throw new Error(result.reason);
-    last = { forCase, result, stress: stressRows(result.plan), direction: c.direction };
+    last = { forCase, result, stress: stressRows(result.plan, reg(), Object.fromEntries(c.people.map((p) => [p.id, p.label]))), direction: c.direction };
   } catch (e) {
     last = { forCase, result: null, stress: null, direction: c.direction,
       error: `No plan works with these options: ${/** @type {Error} */ (e).message}. With only SCSS and cash, the safe part can't pay a rising income until SCSS repays after 5 years; a list with bonds, FDs or T-bills maturing through the first ${reg().get("plan.safe-years").value} years helps.` };
