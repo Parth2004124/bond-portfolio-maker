@@ -51,15 +51,16 @@ export function monthEnd(iso) {
 }
 
 /**
- * The month ends on which a monthly income is paid: the end of each month from the start's month,
- * skipping a month end that falls before the start.
+ * The month ends on which a monthly income is paid. Each payment closes a full calendar month of the plan:
+ * a plan starting on the 1st pays first at the end of that month; any other start pays first at the end
+ * of the next month, and the days before it earn but pay no income (no short first payment).
  * @param {string} start
  * @param {number} count
  */
 export function monthEnds(start, count) {
+  toDay(start);
   const out = [];
-  let d = monthEnd(start);
-  if (d < start) d = monthEnd(addMonths(start, 1));
+  let d = start.endsWith("-01") ? monthEnd(start) : monthEnd(addMonths(start.slice(0, 8) + "01", 1));
   for (let i = 0; i < count; i++) { out.push(d); d = monthEnd(addMonths(d.slice(0, 8) + "01", 1)); }
   return out;
 }

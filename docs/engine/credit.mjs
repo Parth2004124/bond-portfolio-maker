@@ -6,15 +6,35 @@
 export const SOVEREIGN = Object.freeze(["gsec", "tbill", "sdl", "scss", "frsb"]);
 
 /**
- * The band a rating belongs to: AAA, AA, A, BBB, BB, B, C or D (the +/- notch, an agency name in front
- * and an outlook in brackets are dropped).
+ * The band a rating belongs to: AAA, AA, A, BBB, BB, B, C or D. The +/- notch, an agency name in front and
+ * an outlook in brackets are dropped. A credit-enhanced or structured rating (CE, SO) keeps its suffix,
+ * as "AA(CE)", because it rests on a guarantee or structure and no default table for it has been read.
  * @param {string | null | undefined} rating
  */
 export function ratingBand(rating) {
   if (!rating) return null;
-  const words = String(rating).toUpperCase().replace(/\(.*?\)/g, " ").split(/\s+/);
-  for (const w of words) { const m = /^(AAA|AA|A|BBB|BB|B|C|D)[+-]?$/.exec(w); if (m) return m[1]; }
+  const up = String(rating).toUpperCase();
+  const enhanced = /\((CE|SO)\)/.exec(up);
+  const words = up.replace(/\(.*?\)/g, " ").split(/\s+/);
+  for (const w of words) { const m = /^(AAA|AA|A|BBB|BB|B|C|D)[+-]?$/.exec(w); if (m) return enhanced ? `${m[1]}(${enhanced[1]})` : m[1]; }
   return null;
+}
+
+/** Agency names as written on rating pages, to the names default tables are stored under. */
+const AGENCIES = /** @type {Array<[RegExp, string]>} */ ([
+  [/^crisil\b/i, "CRISIL"], [/^icra\b/i, "ICRA"], [/^(care|careedge)\b/i, "CARE"], [/^(india ratings|ind-?ra|fitch india)\b/i, "India Ratings"],
+  [/^acuit[eé]\b/i, "Acuite"], [/^infomerics\b/i, "Infomerics"], [/^brickwork\b/i, "Brickwork"],
+]);
+
+/**
+ * The agency's standard name ("Crisil Ratings Limited" becomes "CRISIL"), or the name as given, trimmed.
+ * @param {string | null | undefined} name
+ */
+export function agencyName(name) {
+  if (!name) return null;
+  const t = String(name).trim();
+  for (const [re, std] of AGENCIES) if (re.test(t)) return std;
+  return t;
 }
 
 /**
@@ -55,43 +75,63 @@ export function expectedLoss(h, tables, recovery) {
   if (SOVEREIGN.includes(h.kind)) return { loss: 0, defaultRate: 0, unverified: false, reason: "government paper" };
   const band = ratingBand(h.rating);
   if (!band) return { loss: null, defaultRate: null, unverified: true, reason: "no rating found" };
-  const table = h.agency ? tables[h.agency] : undefined;
-  if (!table) return { loss: null, defaultRate: null, unverified: true, reason: `no default table loaded for ${h.agency ?? "an unnamed agency"}` };
+  const agency = agencyName(h.agency);
+  const byName = Object.fromEntries(Object.entries(tables).map(([k, v]) => [agencyName(k), v]));
+  const table = agency ? byName[agency] : undefined;
+  if (!table) return { loss: null, defaultRate: null, unverified: true, reason: `no default table loaded for ${agency ?? "an unnamed agency"}` };
+  if (band !== "D" && !table.points[band]) return { loss: null, defaultRate: null, unverified: true, reason: `${table.agency} has no default rates for ${band}` };
   if (band === "D") return { loss: h.exposure * (1 - recovery), defaultRate: 1, unverified: false, reason: "in default" };
   const p = cumulativeDefault(table, band, h.years);
   return { loss: h.exposure * p * (1 - recovery), defaultRate: p, unverified: false, reason: `${table.agency} ${band}, ${table.asOf}` };
 }
 
 /**
- * Yield on the government curve for a term, interpolated in a straight line between tenor points and
- * flat beyond the ends.
- * @param {Array<[number, number]>} curve  [[years, yield], ...]
+ * @typedef {{ basis: "effective" | "semiannual", points: Array<[number, number]> }} Curve
+ *   CCIL's G-sec curve is quoted with half-yearly compounding ("semiannual"); it is converted to effective
+ *   annual before any comparison with a bond's effective yield.
+ */
+
+/**
+ * Effective annual yield on the government curve for a term, interpolated in a straight line between
+ * tenor points and flat beyond the ends.
+ * @param {Curve} curve
  * @param {number} years
  */
 export function curveAt(curve, years) {
-  if (!curve.length) throw new Error("The curve has no points");
-  const pts = [...curve].sort((a, b) => a[0] - b[0]);
-  if (years <= pts[0][0]) return pts[0][1];
-  for (let i = 1; i < pts.length; i++) {
+  if (!curve || !Array.isArray(curve.points) || !curve.points.length) throw new Error("The curve has no points");
+  if (curve.basis !== "effective" && curve.basis !== "semiannual") throw new Error('The curve basis must be "effective" or "semiannual"');
+  const pts = [...curve.points].sort((a, b) => a[0] - b[0]);
+  let y = pts[pts.length - 1][1];
+  if (years <= pts[0][0]) y = pts[0][1];
+  else for (let i = 1; i < pts.length; i++) {
     const [x1, y1] = pts[i];
-    if (years <= x1) { const [x0, y0] = pts[i - 1]; return y0 + ((y1 - y0) * (years - x0)) / (x1 - x0); }
+    if (years <= x1) { const [x0, y0] = pts[i - 1]; y = y0 + ((y1 - y0) * (years - x0)) / (x1 - x0); break; }
   }
-  return pts[pts.length - 1][1];
+  return curve.basis === "semiannual" ? (1 + y / 2) ** 2 - 1 : y;
 }
 
-/** Spread of a bond over the government curve at the same term. @param {number} y @param {Array<[number, number]>} curve @param {number} years */
+/** Spread of a bond's effective yield over the government curve at the same term. @param {number} y @param {Curve} curve @param {number} years */
 export const spread = (y, curve, years) => y - curveAt(curve, years);
 
 /**
- * If the largest holding defaults: the yearly income lost while recovery runs, the capital stuck, and the
- * part recovered at the end. Holdings with the same exposure: the first one listed counts as largest.
- * @param {Array<{ name: string, exposure: number, yearlyIncome: number, kind?: string }>} holdings
+ * If the largest issuer defaults: every bond of that issuer stops paying while recovery runs, and the
+ * recovery share of their capital comes back at the end. Issuers are compared on their total exposure;
+ * government paper is left out. With a tie, the issuer listed first counts as largest.
+ * @param {Array<{ name: string, issuer: string, exposure: number, yearlyIncome: number, kind?: string }>} holdings
  * @param {{ recovery: number, stopYears: number }} a
  */
-export function largestHoldingDefault(holdings, a) {
-  const credit = holdings.filter((h) => !SOVEREIGN.includes(h.kind ?? ""));
-  if (!credit.length) return null;
-  const big = credit.reduce((m, h) => (h.exposure > m.exposure ? h : m));
-  return { name: big.name, incomeLostPerYear: big.yearlyIncome, yearsWithoutIncome: a.stopYears, capitalStuck: big.exposure,
+export function largestIssuerDefault(holdings, a) {
+  /** @type {Map<string, { issuer: string, bonds: string[], exposure: number, yearlyIncome: number }>} */
+  const by = new Map();
+  for (const h of holdings) {
+    if (SOVEREIGN.includes(h.kind ?? "")) continue;
+    if (!h.issuer) throw new Error(`Holding ${h.name} has no issuer`);
+    const g = by.get(h.issuer) ?? { issuer: h.issuer, bonds: [], exposure: 0, yearlyIncome: 0 };
+    g.bonds.push(h.name); g.exposure += h.exposure; g.yearlyIncome += h.yearlyIncome;
+    by.set(h.issuer, g);
+  }
+  if (!by.size) return null;
+  const big = [...by.values()].reduce((m, g) => (g.exposure > m.exposure ? g : m));
+  return { issuer: big.issuer, bonds: big.bonds, incomeLostPerYear: big.yearlyIncome, yearsWithoutIncome: a.stopYears, capitalStuck: big.exposure,
     recovered: big.exposure * a.recovery, lost: big.exposure * (1 - a.recovery) };
 }

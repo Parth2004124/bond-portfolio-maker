@@ -100,8 +100,10 @@ export function yieldFromPrice(flows, settle, price, opts) {
 }
 
 /**
- * Macaulay and modified duration (years), convexity, and the exact price after a yield change of plus and
- * minus 1 point.
+ * Macaulay and modified duration (years), convexity, and the exact price after the yield rises or falls
+ * by 1 point. The point is moved on the yield as it is quoted: on the effective annual yield for a bond
+ * on the "act365" basis, and on the half-yearly quoted yield for one on the "periods" basis with two
+ * coupons a year (so 7.26% quoted becomes 8.26% quoted, 8.43% effective). `shiftOn` says which.
  * @param {Flow[]} flows
  * @param {string} settle
  * @param {number} y  effective annual yield
@@ -117,8 +119,11 @@ export function riskMeasures(flows, settle, y, opts) {
     mac += t * pv; conv += t * (t + 1) * pv;
   });
   mac /= p;
+  const quotedHalfYearly = opts?.basis === "periods" && opts.perYear === 2;
+  const shifted = (/** @type {number} */ d) => (quotedHalfYearly ? fromSemiannual(toSemiannual(y) + d) : y + d);
   return { price: p, macaulay: mac, modified: mac / (1 + y), convexity: conv / (p * (1 + y) ** 2),
-    priceUp1: priceAt(flows, settle, y + 0.01, opts), priceDown1: priceAt(flows, settle, y - 0.01, opts) };
+    priceUp1: priceAt(flows, settle, shifted(0.01), opts), priceDown1: priceAt(flows, settle, shifted(-0.01), opts),
+    shiftOn: quotedHalfYearly ? "half-yearly quoted yield" : "effective annual yield" };
 }
 
 /**
@@ -147,7 +152,10 @@ export function tbillYield(t) {
 }
 
 /** A yield quoted with half-yearly compounding, as effective annual. @param {number} y */
-export const fromSemiannual = (y) => (1 + y / 2) ** 2 - 1;
+export function fromSemiannual(y) { return (1 + y / 2) ** 2 - 1; }
+
+/** An effective annual yield as a half-yearly quoted yield. @param {number} y */
+export function toSemiannual(y) { return 2 * (Math.sqrt(1 + y) - 1); }
 
 /**
  * For a bond whose coupon is not known: the coupons to test, from yield - 1 point to yield + 1 point, so

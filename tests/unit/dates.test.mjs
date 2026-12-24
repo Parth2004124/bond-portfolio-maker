@@ -20,16 +20,19 @@ test("adding months keeps the day where it exists, else uses the month's last da
   assert.equal(D.monthEnd("2027-02-03"), "2027-02-28");
 });
 
-test("monthly income dates are the month ends from the start", () => {
-  assert.deepEqual(D.monthEnds("2026-12-24", 3), ["2026-12-31", "2027-01-31", "2027-02-28"]);
-  assert.deepEqual(D.monthEnds("2027-01-31", 2), ["2027-01-31", "2027-02-28"]);
+test("each monthly payment closes a full calendar month of the plan, with no short first payment", () => {
+  assert.deepEqual(D.monthEnds("2026-12-24", 3), ["2027-01-31", "2027-02-28", "2027-03-31"]);
+  assert.deepEqual(D.monthEnds("2026-12-31", 2), ["2027-01-31", "2027-02-28"]);
+  assert.deepEqual(D.monthEnds("2027-01-01", 2), ["2027-01-31", "2027-02-28"]);
+  assert.throws(() => D.monthEnds("2027-02-30", 1), /not a real date/);
 });
 
 test("a plan starting on 24 Dec 2026 splits its first year across two tax years", () => {
   assert.equal(D.taxYearOf("2027-03-31"), "2026-27");
   assert.equal(D.taxYearOf("2027-04-01"), "2027-28");
   const flows = D.monthEnds("2026-12-24", 12).map((date) => ({ date, amount: 1000 }));
-  assert.deepEqual(D.sumByTaxYear(flows), [{ taxYear: "2026-27", amount: 4000 }, { taxYear: "2027-28", amount: 8000 }]);
+  // payments on 31 Jan, 28 Feb and 31 Mar 2027 fall in 2026-27; the other nine in 2027-28
+  assert.deepEqual(D.sumByTaxYear(flows), [{ taxYear: "2026-27", amount: 3000 }, { taxYear: "2027-28", amount: 9000 }]);
   assert.throws(() => D.taxYearDates("2026-2027"), /Not a tax year/);
 });
 

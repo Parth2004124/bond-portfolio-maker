@@ -62,6 +62,16 @@ test("duration and convexity: a zero-coupon bond's duration is its term; a coupo
   assert.ok(c.priceDown1 - c.price > c.price - c.priceUp1, "convexity: a fall in yield gains more than a rise loses");
   assert.ok(c.convexity > 0);
   assert.throws(() => bond.riskMeasures([], "2026-12-24", 0.09), /No future flows/);
+  assert.equal(c.shiftOn, "effective annual yield");
+});
+
+test("for a G-sec the 1-point stress moves the half-yearly quoted yield, as the blueprint's figures do", () => {
+  const o = { basis: "periods", perYear: 2 };
+  const f = bond.cashFlows({ face: 100, coupon: 0.0726, frequency: "semiannual", maturity: "2036-12-24" }, "2026-12-24");
+  const r = bond.riskMeasures(f, "2026-12-24", bond.fromSemiannual(0.0726), o);
+  assert.equal(r.shiftOn, "half-yearly quoted yield");
+  near(r.priceUp1, 93.28, 0.005);  // 8.26% quoted, which is 8.43% effective
+  near(bond.toSemiannual(bond.fromSemiannual(0.0726)), 0.0726, 1e-12);
 });
 
 test("by plan year, interest and principal land in the year their payment ends", () => {
