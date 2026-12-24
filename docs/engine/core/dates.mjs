@@ -65,6 +65,13 @@ export function monthEnds(start, count) {
   return out;
 }
 
+/**
+ * The date of the first monthly payment, for the page to show beside the start date: a start on the 2nd
+ * waits until the end of the next month.
+ * @param {string} start
+ */
+export const firstIncomeDate = (start) => monthEnds(start, 1)[0];
+
 /** Years between two dates on a 365-day basis, as used for discounting. @param {string} a @param {string} b */
 export const yearFraction = (a, b) => daysBetween(a, b) / 365;
 

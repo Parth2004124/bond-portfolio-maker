@@ -15,7 +15,9 @@ export function ratingBand(rating) {
   if (!rating) return null;
   const up = String(rating).toUpperCase();
   const enhanced = /\((CE|SO)\)/.exec(up);
-  const words = up.replace(/\(.*?\)/g, " ").split(/\s+/);
+  // "[ICRA]AA+ (Stable)", "CRISIL AA/Stable", "IND AA-/Negative", "CARE A; Stable": drop bracketed agency tags
+  // and outlooks, then split on spaces, "/", ";", "," and "|"
+  const words = up.replace(/\[.*?\]/g, " ").replace(/\(.*?\)/g, " ").split(/[\s/;,|]+/);
   for (const w of words) { const m = /^(AAA|AA|A|BBB|BB|B|C|D)[+-]?$/.exec(w); if (m) return enhanced ? `${m[1]}(${enhanced[1]})` : m[1]; }
   return null;
 }
@@ -114,10 +116,23 @@ export function curveAt(curve, years) {
 export const spread = (y, curve, years) => y - curveAt(curve, years);
 
 /**
+ * The key bonds of one issuer share: the first seven characters of the ISIN (the "INE" prefix and the
+ * issuer's code), or, with no ISIN, the issuer's name in lower case without "limited", "ltd", "private"
+ * and punctuation.
+ * @param {{ isin?: string, issuer?: string }} h
+ */
+export function issuerKey(h) {
+  if (h.isin && /^IN[A-Z0-9]{10}$/.test(h.isin.trim().toUpperCase())) return h.isin.trim().toUpperCase().slice(0, 7);
+  if (!h.issuer) return null;
+  return "name:" + h.issuer.toLowerCase().replace(/[.,()&'-]/g, " ").replace(/\b(the|limited|ltd|private|pvt|company|co)\b/g, " ").replace(/\s+/g, " ").trim();
+}
+
+/**
  * If the largest issuer defaults: every bond of that issuer stops paying while recovery runs, and the
- * recovery share of their capital comes back at the end. Issuers are compared on their total exposure;
- * government paper is left out. With a tie, the issuer listed first counts as largest.
- * @param {Array<{ name: string, issuer: string, exposure: number, yearlyIncome: number, kind?: string }>} holdings
+ * recovery share of their capital comes back at the end. Bonds are grouped by issuer (issuerKey), issuers
+ * compared on their total exposure; government paper is left out. With a tie, the issuer listed first
+ * counts as largest.
+ * @param {Array<{ name: string, issuer: string, isin?: string, exposure: number, yearlyIncome: number, kind?: string }>} holdings
  * @param {{ recovery: number, stopYears: number }} a
  */
 export function largestIssuerDefault(holdings, a) {
@@ -125,10 +140,11 @@ export function largestIssuerDefault(holdings, a) {
   const by = new Map();
   for (const h of holdings) {
     if (SOVEREIGN.includes(h.kind ?? "")) continue;
-    if (!h.issuer) throw new Error(`Holding ${h.name} has no issuer`);
-    const g = by.get(h.issuer) ?? { issuer: h.issuer, bonds: [], exposure: 0, yearlyIncome: 0 };
+    const key = issuerKey(h);
+    if (!key) throw new Error(`Holding ${h.name} has no issuer or ISIN`);
+    const g = by.get(key) ?? { issuer: h.issuer, bonds: [], exposure: 0, yearlyIncome: 0 };
     g.bonds.push(h.name); g.exposure += h.exposure; g.yearlyIncome += h.yearlyIncome;
-    by.set(h.issuer, g);
+    by.set(key, g);
   }
   if (!by.size) return null;
   const big = [...by.values()].reduce((m, g) => (g.exposure > m.exposure ? g : m));

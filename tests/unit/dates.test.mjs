@@ -25,6 +25,7 @@ test("each monthly payment closes a full calendar month of the plan, with no sho
   assert.deepEqual(D.monthEnds("2026-12-31", 2), ["2027-01-31", "2027-02-28"]);
   assert.deepEqual(D.monthEnds("2027-01-01", 2), ["2027-01-31", "2027-02-28"]);
   assert.throws(() => D.monthEnds("2027-02-30", 1), /not a real date/);
+  assert.equal(D.firstIncomeDate("2027-01-02"), "2027-02-28", "a start on the 2nd waits about two months, so the page shows this date");
 });
 
 test("a plan starting on 24 Dec 2026 splits its first year across two tax years", () => {
