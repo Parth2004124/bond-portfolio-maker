@@ -82,15 +82,14 @@ export function buildFamilyPlan(x, highs, capital, reserve = 0) {
       capBase: a.capBase, files: x.tax.files, needs,
       // each holder's money is their own, so each holder's bond money is fixed and no split is searched
       holders: x.holders.map((h) => ({ tax: h, money: a.perHolder[h.id].rest })) }, highs);
-    pick = pickWith(undefined);
-    // when the options on offer can't pay the income on its dates with start cash only for the months
-    // before they first pay, cash fills the gap and the plan says so
-    if (pick.usable && /** @type {any} */ (pick).needsMet === false) {
-      const cap = /** @type {number} */ (/** @type {any} */ (pick).cashCap);
-      // the cap is lifted only as far as the dates need: doubled until they're met, so the gap is filled with
-      // as little cash as the options allow, and lifted altogether only as a last step
-      for (let c = Math.max(cap, 1000) * 2; c < 2 * a.bondsAndFds && /** @type {any} */ (pick).needsMet === false; c *= 2) pick = pickWith(c);
-      if (/** @type {any} */ (pick).needsMet === false) pick = pickWith(Infinity);
+    // start cash grows only at the savings rate in the picker's cash rows, so the picker fills each date with
+    // the options on offer before cash; a plan that still needs more cash than the income due before the
+    // first repayment says so (fault-finder P9-02). The cap is not imposed on the search itself: a capped
+    // whole-lot search that can't be met took up to 20 seconds to prove so, for the same plan in the end
+    pick = pickWith(Infinity);
+    if (pick.usable && /** @type {any} */ (pick).needsMet !== false) {
+      const first = /** @type {string} */ (/** @type {any} */ (pick).firstPayment);
+      const cap = needs.filter((n) => n.date < first).reduce((s, n) => s + n.amount, 0);
       const extra = (/** @type {any} */ (pick).startCash ?? 0) - cap;
       if (extra > 1) notes.push(`The options on offer can't pay the income on its dates by themselves, so Rs ${Math.round(extra).toLocaleString("en-IN")} more is held as cash at the start; shorter options (T-bills, short bonds or FDs) would put it to work`);
     }

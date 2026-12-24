@@ -1,0 +1,13 @@
+{
+ "note": "Made-up offers for the tests: invented issuers, not any platform's listings.",
+ "offers": [
+  {"id": "a1", "issuer": "Alpha Finance", "kind": "corporate", "rating": "CRISIL AA", "agency": "CRISIL", "lotFace": 10000, "price": 100, "coupon": 0.095, "frequency": "monthly", "maturity": "2031-03-31"},
+  {"id": "b1", "issuer": "Beta Housing", "kind": "corporate", "rating": "CRISIL AAA", "agency": "CRISIL", "lotFace": 10000, "price": 100, "coupon": 0.085, "frequency": "annual", "maturity": "2030-03-31"},
+  {"id": "c1", "issuer": "Gamma Leasing", "kind": "corporate", "rating": "CRISIL AA", "agency": "CRISIL", "lotFace": 10000, "price": 100, "coupon": 0.09, "frequency": "monthly", "maturity": "2029-03-31"},
+  {"id": "t1", "issuer": "Government of India", "kind": "tbill", "lotFace": 10000, "price": 98.4, "coupon": null, "frequency": "maturity", "maturity": "2027-03-31"},
+  {"id": "t2", "issuer": "Government of India", "kind": "tbill", "lotFace": 10000, "price": 93.4, "coupon": null, "frequency": "maturity", "maturity": "2027-12-24"},
+  {"id": "g1", "issuer": "Government of India", "kind": "gsec", "lotFace": 10000, "price": 100, "coupon": 0.068, "frequency": "semiannual", "maturity": "2028-12-31"},
+  {"id": "f1", "issuer": "Kappa Bank", "kind": "fd", "lotFace": 1000, "price": 100, "coupon": 0.0705, "frequency": "quarterly", "maturity": "2031-04-01"},
+  {"id": "f2", "issuer": "Lambda Bank", "kind": "fd", "lotFace": 1000, "price": 100, "coupon": 0.07, "frequency": "quarterly", "maturity": "2029-06-30"}
+ ]
+}

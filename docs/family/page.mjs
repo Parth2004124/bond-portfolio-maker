@@ -3,9 +3,11 @@
 // and input only: every figure comes from screens.mjs and the engine. The case is kept in this browser
 // (localStorage) and can be saved to a file; nothing is sent anywhere.
 import { createRegistry, tax } from "../engine/index.mjs";
+import loadHighs from "../highs.mjs";
 import { defaultCase, problems, parseCase, caseText, touch, STORE_KEY } from "./case.mjs";
 import { personFacts, protect, whoseName } from "./screens.mjs";
 import { rs, pct, esc, day } from "./format.mjs";
+import { readOffers, familySpec, capitalNeeded, incomePossible, stressRows } from "./plan.mjs";
 
 const app = /** @type {HTMLElement} */ (document.getElementById("app"));
 const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -14,6 +16,12 @@ const [entries, rulesFile] = await Promise.all(["../data/assumptions.json", "../
 const rules = tax.validateRules(rulesFile);
 const registry = createRegistry([...entries.entries, ...tax.rulesToEntries(rules)]);
 const reinvest = /** @type {number} */ (registry.get("plan.reinvest-rate").value);
+const highs = await loadHighs({ locateFile: (/** @type {string} */ f) => new URL(`../${f}`, import.meta.url).href });
+
+/** The family's own offer list, read from their file and kept only while the page is open. */
+let offers = { list: /** @type {any[]} */ ([]), name: "", refused: /** @type {Array<{ id: string, reason: string }>} */ ([]), error: "" };
+/** The last plan worked out, and the case it was worked out for. */
+let last = /** @type {null | { forCase: string, result: any, stress: any, direction: string, error?: string }} */ (null);
 
 /** @type {import("./case.mjs").Case} */
 let c = load();
@@ -115,7 +123,22 @@ function render() {
     ${based(pr.uses)}</section>
 
   <section class="step panel" id="s-whose"><h2>5. Whose name</h2>
-    ${who ? whoseTable(who) : `<p class="empty"><b>Dates of birth first</b>Enter each person's date of birth in step 2 to compare.</p>`}</section>`;
+    ${who ? whoseTable(who) : `<p class="empty"><b>Dates of birth first</b>Enter each person's date of birth in step 2 to compare.</p>`}</section>
+
+  <section class="step panel" id="s-plan"><h2>6. The plan</h2>
+    <label class="f">Whose name the money is held in</label>
+    ${seg("plan.route", [["parents", "Each parent, by your gift"], ["self", "Parth"], ["huf", "The HUF"]])}
+    ${bad.some((b) => b.field === "plan.route") ? `<div class="problem">${esc(bad.find((b) => b.field === "plan.route")?.message ?? "")}</div>` : ""}
+    <label class="check"><input type="checkbox" data-k="plan.useEquity" ${c.plan.useEquity ? "checked" : ""}> Put what is left after ${registry.get("plan.safe-years").value} years of income in a Nifty 50 index fund ${c.defaults.includes("plan.useEquity") ? mark("default") : ""}</label>
+    <label class="f" for="offerFile">Your list of offers <span class="hint">bonds, T-bills, G-secs and FDs you can buy; read in this browser only</span></label>
+    <input type="file" id="offerFile" accept=".json,application/json">
+    <p class="hint">${offers.error ? esc(offers.error) : offers.name ? `${offers.list.length} offers from ${esc(offers.name)}${offers.refused.length ? `; ${offers.refused.length} left out: ${esc(offers.refused.map((r) => `${r.id} (${r.reason})`).join("; "))}` : ""}.` : "No list loaded: the plan can use SCSS, cash and the index fund only."}</p>
+    ${c.goal.frequency === "quarterly" ? `<p class="hint">The plan pays the income every month; a quarterly payout gets the same money later, so a plan that works monthly works quarterly too.</p>` : ""}
+    <button type="button" class="primary" id="planGo" ${bad.length ? "disabled" : ""}>Work out the plan</button>
+    ${bad.length ? `<p class="problem">Fill in the steps above first: ${esc(bad.map((b) => b.message).join("; "))}.</p>` : ""}
+    <div id="planOut">${planOut()}</div></section>
+
+  <section class="step panel" id="s-stress"><h2>7. What could go wrong</h2><div id="stressOut">${stressOut()}</div></section>`;
 }
 
 /** A note that a result is built from figures still at the planner's default. @param {string[]} paths */
@@ -148,8 +171,69 @@ function whoseTable(w) {
     ${based(w.uses)}`;
 }
 
-app.addEventListener("change", (e) => {
+/** The plan's results, or a note that the case changed since they were worked out. */
+function planOut() {
+  if (!last) return "";
+  const stale = last.forCase !== caseText(c) ? `<div class="stop">The case has changed since this plan was worked out: work it out again.</div>` : "";
+  if (last.error) return stale + `<div class="stop">${esc(last.error)}</div>`;
+  const r = last.result;
+  const head = last.direction === "need"
+    ? `<p class="bigfig">Capital needed: ${rs(r.capital)}</p>${r.settled ? "" : `<p class="hint">The search didn't settle on one figure; its last two were ${r.lastTwo?.map(rs).join(" and ")}, and this is the least that works.</p>`}`
+    : `<p class="bigfig">Income it can pay: ${rs(r.monthly)} a month</p>`;
+  return `${stale}${head}${r.reserve > 0 ? `<p>Including a cash reserve of ${rs(r.reserve)} for the months before the holdings first pay.</p>` : ""}
+    ${r.warnings.map((/** @type {string} */ w) => `<div class="notes"><div class="note">${esc(w)}</div></div>`).join("")}
+    <h3>Where the money goes</h3><table class="t"><tbody>${r.lines.map((/** @type {any} */ l) => `<tr><td>${esc(l.label)}</td><td class="r num">${rs(l.amount)}</td></tr>`).join("")}</tbody></table>
+    <h3>What to buy now</h3>${r.buy.length ? `<div class="scroll"><table class="t"><thead><tr><th>Held by</th><th>What</th><th class="r">Lots</th><th class="r">Cost</th></tr></thead><tbody>${r.buy.map((/** @type {any} */ b) =>
+      `<tr><td>${esc(label(b.holder))}</td><td>${esc(b.kind === "scss" ? "SCSS deposit" : `${b.issuer} (${b.id})`)}${b.note ? `<div class="hint">${esc(b.note)}</div>` : ""}</td><td class="r num">${b.lots}</td><td class="r num">${rs(b.amount)}</td></tr>`).join("")}</tbody></table></div>` : "<p>Nothing to buy: the safe part is held as cash.</p>"}
+    <h3>Year by year</h3><div class="scroll"><table class="t"><thead><tr><th>Year</th><th>To</th><th class="r">Income paid</th><th class="r">Tax paid</th><th class="r">Cash at the end</th><th class="r">Index fund at the end</th></tr></thead><tbody>${r.years.map((/** @type {any} */ y) =>
+      `<tr><td>${y.year}</td><td>${day(y.to)}</td><td class="r num">${rs(y.income)}</td><td class="r num">${rs(y.tax)}</td><td class="r num">${rs(y.cash)}</td><td class="r num">${rs(y.equity)}</td></tr>`).join("")}</tbody></table></div>
+    ${r.excluded.length ? `<details class="based"><summary>${r.excluded.length} offer and holder pairs left out</summary><ul>${r.excluded.map((/** @type {any} */ e) => `<li>${esc(e.id)} for ${esc(label(e.holder))}: ${esc(e.reason)}</li>`).join("")}</ul></details>` : ""}
+    ${based(r.uses ?? [])}`;
+}
+/** @param {string} id */
+const label = (id) => c.people.find((p) => p.id === id)?.label ?? (id === "huf" ? "The HUF" : id);
+
+function stressOut() {
+  if (!last || last.error || !last.stress) return `<p class="hint">Work out the plan first.</p>`;
+  const s = last.stress;
+  return `<p class="lead">Each case is run month by month on the same plan. "Short" means a month whose cash would run out.</p>
+    <div class="scroll"><table class="t"><thead><tr><th>Case</th><th>Survives</th><th class="r">Left at the end, against the target</th><th>First month short</th></tr></thead><tbody>${s.rows.map((/** @type {any} */ x) =>
+      `<tr><td>${esc(x.label)}</td><td>${x.applies ? (x.ok ? "Yes" : "No") : `does not apply: ${esc(x.why ?? "")}`}</td><td class="r num ${x.applies && x.margin < 0 ? "neg" : ""}">${x.applies ? rs(x.margin) : "-"}</td><td>${x.firstShortfall ? day(x.firstShortfall) : "-"}</td></tr>`).join("")}</tbody></table></div>
+    <p class="hint">Not modelled yet: a parent dying mid-plan, on the page (the engine's case is in review).</p>${based(s.uses)}`;
+}
+
+function workOut() {
+  const forCase = caseText(c);
+  try {
+    const spec = familySpec(c, c.plan.route, offers.list, registry, rules, { useEquity: c.plan.useEquity });
+    /** @type {any} */
+    const result = c.direction === "need" ? capitalNeeded(spec, highs) : incomePossible(spec, highs, c.goal.capital);
+    if (result.ok === false && c.direction === "have") throw new Error(result.reason);
+    last = { forCase, result, stress: stressRows(result.plan), direction: c.direction };
+  } catch (e) {
+    last = { forCase, result: null, stress: null, direction: c.direction,
+      error: `No plan works with these options: ${/** @type {Error} */ (e).message}. With only SCSS and cash, the safe part can't pay a rising income until SCSS repays after 5 years; a list with bonds, FDs or T-bills maturing through the first ${registry.get("plan.safe-years").value} years helps.` };
+  }
+  render();
+  document.getElementById("s-plan")?.scrollIntoView();
+}
+
+app.addEventListener("click", (e) => {
+  const t = /** @type {HTMLElement} */ (e.target);
+  if (t.id !== "planGo") return;
+  const b = /** @type {HTMLButtonElement} */ (t);
+  b.disabled = true;
+  b.textContent = "Working it out… this can take half a minute";
+  setTimeout(workOut, 30);
+});
+
+app.addEventListener("change", async (e) => {
   const t = /** @type {HTMLInputElement} */ (e.target), path = t.dataset.k;
+  if (t.id === "offerFile") {
+    const f = t.files?.[0];
+    if (f) { const r = readOffers(await f.text()); offers = { list: r.offers, name: f.name, refused: r.refused, error: r.error ?? "" }; render(); }
+    return;
+  }
   if (!path) return;
   if (t.type === "checkbox") set(path, t.checked);
   else if (t.type === "radio") set(path, t.value === "true" ? true : t.value === "false" ? false : t.value);
