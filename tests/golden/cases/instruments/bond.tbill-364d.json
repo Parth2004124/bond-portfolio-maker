@@ -16,5 +16,5 @@
   "working": "(100/93.2)^(365/364) - 1; discount taxed at the holder's slab rate",
   "workedBy": "hand, from the slab tables (blueprint)",
   "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
-  "status": "waiting"
+  "status": "active"
 }

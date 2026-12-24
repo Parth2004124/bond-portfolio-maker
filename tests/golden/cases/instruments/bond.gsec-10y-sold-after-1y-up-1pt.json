@@ -1,0 +1,23 @@
+{
+  "id": "bond.gsec-10y-sold-after-1y-up-1pt",
+  "module": "instruments/bond",
+  "inputs": {
+    "kind": "gsec-reprice",
+    "face": 100,
+    "coupon": 0.0726,
+    "frequency": "semiannual",
+    "settle": "2027-12-24",
+    "maturity": "2036-12-24",
+    "quotedYield": 0.0726,
+    "shift": 0.01
+  },
+  "expected": {
+    "priceAfterShift": 93.74
+  },
+  "tolerance": 0.01,
+  "rounded": false,
+  "working": "A 10-year bond bought at par, sold after one year (9 years left) with yields 1 point higher",
+  "workedBy": "blueprint writer, checked against dossier Module 14",
+  "source": "blueprint, module 4a (price risk checked by the blueprint writer; dossier Module 14 agrees within Rs 0.03)",
+  "status": "active"
+}

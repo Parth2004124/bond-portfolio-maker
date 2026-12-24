@@ -2,7 +2,6 @@
 // Tax rules by tax year. The figures live in docs/data/tax/<year>.json with their sources; this module
 // checks a rules file, picks the file for a tax year, and turns its rules into registry entries.
 
-const YEAR = /^(\d{4})-(\d{2})$/;
 const REQUIRED = ["new.slabs", "old.exemption", "old.slabs", "rebate.new", "rebate.old", "rebate.slab-tax-only", "rebate.relief-with-gains",
   "surcharge.new", "surcharge.old", "surcharge.gains-cap", "cess", "standard-deduction", "senior-deposit-deduction", "gains.equity-short",
   "gains.equity-long", "gains.bond-long", "gains.unused-exemption-order", "tds.bond", "tds.deposit", "tds.nil-declaration", "advance-tax",
@@ -13,28 +12,8 @@ const REQUIRED = ["new.slabs", "old.exemption", "old.slabs", "rebate.new", "reba
  * @typedef {{ taxYear: string, law: string, checked: string, sources: Record<string, {title: string, url?: string, checked: string, level?: string, readBy?: string, singleSource?: boolean}>, rules: Record<string, Rule> }} RulesFile
  */
 
-/**
- * Start and end dates of a tax year such as "2026-27".
- * @param {string} taxYear
- * @returns {{ start: string, end: string, startYear: number }}
- */
-export function taxYearDates(taxYear) {
-  const m = YEAR.exec(taxYear);
-  if (!m || (Number(m[1]) + 1) % 100 !== Number(m[2])) throw new Error(`Not a tax year: ${taxYear}`);
-  const y = Number(m[1]);
-  return { start: `${y}-04-01`, end: `${y + 1}-03-31`, startYear: y };
-}
-
-/**
- * The tax year (April to March) that an ISO date falls in.
- * @param {string} iso
- */
-export function taxYearOf(iso) {
-  const [y, mo] = iso.split("-").map(Number);
-  if (!Number.isInteger(y) || !Number.isInteger(mo)) throw new Error(`Not an ISO date: ${iso}`);
-  const s = mo >= 4 ? y : y - 1;
-  return `${s}-${String((s + 1) % 100).padStart(2, "0")}`;
-}
+import { taxYearDates, taxYearOf } from "../core/dates.mjs";
+export { taxYearDates, taxYearOf };
 
 /**
  * Check one rules file. Throws with every problem listed.

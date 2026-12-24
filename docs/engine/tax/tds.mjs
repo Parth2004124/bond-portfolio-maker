@@ -2,7 +2,7 @@
 // Tax deducted at source on interest, who may be paid without it, and advance tax dates. The amounts
 // become dated cash flows in the projection: TDS when each payer pays, advance tax by its due dates,
 // and a refund of excess TDS in the following tax year.
-import { taxYearDates } from "./rules.mjs";
+import { taxYearDates } from "../core/dates.mjs";
 import { basicExemption } from "./slabs.mjs";
 
 /**

@@ -1,6 +1,6 @@
 // @ts-check
 // Age bands for tax and SCSS eligibility, worked out from the date of birth for each tax year.
-import { taxYearDates } from "./rules.mjs";
+import { taxYearDates } from "../core/dates.mjs";
 
 /** @param {string} iso */
 function checkDob(iso) {
