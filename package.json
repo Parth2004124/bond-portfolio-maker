@@ -7,7 +7,7 @@
     "test": "node --test --test-reporter=spec \"tests/unit/**/*.test.mjs\" \"tests/golden/*.test.mjs\" \"tests/property/**/*.test.mjs\"",
     "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"docs/engine/**\" --test-coverage-lines=95 \"tests/unit/**/*.test.mjs\" \"tests/golden/*.test.mjs\" \"tests/property/**/*.test.mjs\"",
     "test:legacy": "node tests/check_math.mjs",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.page.json",
     "e2e": "playwright test -c tests/e2e/playwright.config.mjs",
     "golden-diff": "node tests/tools/golden-diff.mjs"
   },

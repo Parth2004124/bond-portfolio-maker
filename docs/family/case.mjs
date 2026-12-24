@@ -1,0 +1,94 @@
+// @ts-check
+// One family's case: what the page asks, its defaults, its checks, and keeping it in this browser only
+// (Parth's decision 11A: saved in the browser, with export to a file; nothing is sent anywhere).
+import { dates } from "../engine/index.mjs";
+
+export const VERSION = 1;
+export const STORE_KEY = "family-planner-case-v1";
+
+/**
+ * @typedef {{ salaryOrPension?: number, slabOther?: number, seniorDepositInterest?: number }} OtherIncome
+ * @typedef {{ id: string, label: string, role: "father" | "mother" | "self", dob: string, otherIncome: OtherIncome, oldRegimeDeductions?: number }} Person
+ * @typedef {object} Case
+ * @property {number} version
+ * @property {"need" | "have"} direction     income wanted -> capital needed, or capital held -> income possible
+ * @property {string} start                  first day of the plan
+ * @property {Person[]} people
+ * @property {{ married: boolean, hufFormedOn?: string }} self
+ * @property {{ monthly: number, capital: number, years: number, keep: boolean, growth: number, frequency: "monthly" | "quarterly" }} goal
+ * @property {{ months: number, monthlyExpenses: number, yearlySupport: number, supportYears: number, loans: number, setAside: number,
+ *   existingCover: number, shareToOthers: number, yearsToRetirement: number, healthPremium: number, healthRenewal: string }} protect
+ */
+
+/** The first day of the month after `today`. @param {string} today */
+export const nextMonth = (today) => dates.addMonths(`${today.slice(0, 7)}-01`, 1);
+
+/**
+ * A new case. Dates of birth start empty: the page asks for them rather than guess.
+ * @param {string} today
+ * @returns {Case}
+ */
+export function defaultCase(today) {
+  const start = nextMonth(today);
+  return {
+    version: VERSION, direction: "need", start,
+    people: [
+      { id: "father", label: "Father", role: "father", dob: "", otherIncome: {} },
+      { id: "mother", label: "Mother", role: "mother", dob: "", otherIncome: {} },
+      { id: "self", label: "Parth", role: "self", dob: "", otherIncome: {} },
+    ],
+    self: { married: false },
+    goal: { monthly: 50000, capital: 0, years: 25, keep: false, growth: 0.04, frequency: "monthly" },
+    protect: { months: 6, monthlyExpenses: 50000, yearlySupport: 600000, supportYears: 25, loans: 0, setAside: 0, existingCover: 0,
+      shareToOthers: 0.5, yearsToRetirement: 30, healthPremium: 0, healthRenewal: start },
+  };
+}
+
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const realDay = (/** @type {string} */ s) => ISO.test(s) && new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+
+/**
+ * Problems with a case, each tied to the field it is about. An empty list means the case can be used.
+ * @param {Case} c
+ * @returns {Array<{ field: string, message: string }>}
+ */
+export function problems(c) {
+  /** @type {Array<{ field: string, message: string }>} */
+  const out = [];
+  const need = (/** @type {boolean} */ ok, /** @type {string} */ field, /** @type {string} */ message) => { if (!ok) out.push({ field, message }); };
+  need(c.version === VERSION, "version", "This file is from another version of the planner");
+  need(realDay(c.start), "start", "Enter the plan's start date");
+  for (const p of c.people) {
+    need(realDay(p.dob), `${p.id}.dob`, `Enter ${p.label}'s date of birth`);
+    if (realDay(p.dob)) need(p.dob < c.start, `${p.id}.dob`, `${p.label}'s date of birth must be before the start`);
+    for (const [k, v] of Object.entries(p.otherIncome)) need(Number.isFinite(v) && /** @type {number} */ (v) >= 0, `${p.id}.${k}`, `${p.label}'s other income must be 0 or more`);
+  }
+  const g = c.goal;
+  if (c.direction === "need") need(g.monthly > 0, "goal.monthly", "Enter the income wanted");
+  else need(g.capital > 0, "goal.capital", "Enter the capital held");
+  need(Number.isInteger(g.years) && g.years >= 1 && g.years <= 60, "goal.years", "Years must be a whole number from 1 to 60");
+  need(g.growth >= 0 && g.growth <= 0.12, "goal.growth", "The yearly rise must be from 0% to 12%");
+  const pr = c.protect;
+  need(pr.months >= 0 && pr.months <= 36, "protect.months", "Months of expenses must be from 0 to 36");
+  need(pr.monthlyExpenses >= 0, "protect.monthlyExpenses", "Expenses must be 0 or more");
+  need(pr.shareToOthers >= 0 && pr.shareToOthers <= 1, "protect.shareToOthers", "The share must be from 0% to 100%");
+  if (c.self.hufFormedOn) need(realDay(c.self.hufFormedOn), "self.hufFormedOn", "Enter the date the HUF was formed");
+  return out;
+}
+
+/**
+ * A case read from a file or from the browser's storage, or an error that says why it can't be used.
+ * @param {string} text
+ * @returns {{ ok: true, case: Case } | { ok: false, reason: string }}
+ */
+export function parseCase(text) {
+  let c;
+  try { c = JSON.parse(text); } catch { return { ok: false, reason: "The file isn't a saved case (it isn't JSON)" }; }
+  if (!c || typeof c !== "object" || c.version !== VERSION || !Array.isArray(c.people) || !c.goal || !c.protect || !c.self) {
+    return { ok: false, reason: "The file isn't a saved case from this version of the planner" };
+  }
+  return { ok: true, case: /** @type {Case} */ (c) };
+}
+
+/** The case as a file's text. @param {Case} c */
+export const caseText = (c) => JSON.stringify(c, null, 1) + "\n";

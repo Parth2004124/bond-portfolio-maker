@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family Investment Planner (draft)</title>
+<meta name="description" content="The family's income plan: who is in the family, the income wanted, protection first, and whose name the money is held in.">
+<link rel="stylesheet" href="../app.css">
+<link rel="stylesheet" href="family.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div>
+      <h1>Family Investment Planner</h1>
+      <div class="sub">The family first, protection before investment, then whose name the money is held in.</div>
+    </div>
+    <div class="freshbox">
+      <button type="button" class="refresh" id="exportCase">Save to a file</button>
+      <label class="refresh" for="importCase">Open a saved file</label>
+      <input type="file" id="importCase" accept=".json,application/json" hidden>
+      <button type="button" class="refresh" id="clearCase">Start again</button>
+    </div>
+  </div>
+  <div class="wrap"><nav class="tabs"><a class="tablink" href="../">← Bond ladder planner</a></nav></div>
+</header>
+<div class="banner" role="note"><div class="wrap"><b>Draft, not reviewed.</b> This page is being rebuilt and checked. Its figures are not yet a plan to act on. The plan itself, the stress cases, the assumptions table and the report come in the next part.</div></div>
+<div class="wrap">
+<main class="steps-layout">
+  <nav class="steps panel" aria-label="Steps">
+    <ol>
+      <li><a href="#s-start">Start</a></li>
+      <li><a href="#s-family">The family</a></li>
+      <li><a href="#s-goal">The goal</a></li>
+      <li><a href="#s-protect">Protect first</a></li>
+      <li><a href="#s-whose">Whose name</a></li>
+    </ol>
+    <p class="hint">Your inputs stay in this browser. Nothing is sent anywhere.</p>
+  </nav>
+  <div id="app"><p class="empty"><b>Loading…</b>The tax rules and assumptions are loading.</p></div>
+</main>
+</div>
+<footer class="foot wrap">The planner places no orders, signs in nowhere, and is not tax or legal advice. Lines marked “Reading, CA to confirm” are interpretations for a chartered accountant or lawyer to check.</footer>
+<script type="module" src="page.mjs"></script>
+</body>
+</html>
