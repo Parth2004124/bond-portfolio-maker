@@ -174,3 +174,14 @@ test("required behaviour 6: sectors come only from sourced data; an issuer witho
   near(s.shares["Non-bank lender"], 0.5);
   assert.deepEqual(picker.sectorSummary([], []).shares, {});
 });
+
+test("a discount bond maturing on the same date a year on is short-term: its gain at slab, not 12.5% (P8-01)", () => {
+  const o = corp("Z1", "Zeta Finance", 0, "2027-12-24", { price: 90, frequency: "annual" });
+  const h = holder("p", 0.312, { bondGainRate: 0.13 });
+  // a 31.2% holder pays the costlier of 13% and slab on a long gain, and slab on a short one: so compare a 5% holder
+  const low = holder("q", 0.052, { bondGainRate: 0.13 });
+  const at = (/** @type {string} */ m) => picker.netFlows({ ...o, maturity: m }, low, "2026-12-24").at(-1)?.amount;
+  assert.equal(at("2027-12-24"), 10000 - 1000 * 0.052);          // the same date a year on: short-term, slab
+  assert.equal(at("2027-12-25"), 10000 - 1000 * 0.13);           // a day later: long-term, the costlier 13%
+  assert.ok(picker.netFlows(o, h, "2026-12-24").length === 1);
+});

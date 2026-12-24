@@ -10,9 +10,9 @@
 // Equity (blueprint module 6): an optional Nifty 50 sleeve beside the safe part. At each plan year's end,
 // if that year's equity return was 0 or more, enough is sold, oldest lot first and net of the gains tax,
 // to bring the safe part (cash plus principal still to come) back to k years of next year's income plus
-// the dated outflows due within k years. A lot is not sold before day 366 for this, so its gain is
-// long-term; only when cash would run dry is any lot sold, a younger one at the short-term rate. With
-// tax left out a lot's age changes nothing, so the day-366 hold applies only when tax is modelled.
+// the dated outflows due within k years. Only lots held more than 12 months are sold for this, so the gain
+// is long-term; only when cash would run dry is any lot sold, a younger one at the short-term rate. With
+// tax left out a lot's age changes nothing, so the 12-month hold applies only when tax is modelled.
 // Dated outflows (a child's school fees, a wedding, health premiums) leave the cash on their dates.
 //
 // "month" is the real model. "year" pays the income once at each year's end and settles that year's tax
@@ -201,7 +201,7 @@ function cash(x, ends, byPeriod, taxAt, taxAfter) {
     return total;
   };
   const eq = x.equity, lots = eq ? openLots(eq.lots, x.start) : [], years = yearly ? x.periods : Math.ceil(x.periods / 12);
-  const minDays = x.tax ? 366 : 0;
+  const longOnly = !!x.tax;
   let level = 1;
   /** @type {Array<import("../instruments/equity.mjs").Sale & { date: string, reason: "refill" | "dry" }>} */
   const sales = [];
@@ -210,14 +210,14 @@ function cash(x, ends, byPeriod, taxAt, taxAfter) {
   const gainsPaid = {};
   // sell enough that `need` is left after the tax the sale adds, which is set aside from its proceeds on the
   // sale date (registry: equity.gains-tax-timing); equity losses are not set against gains (equity.losses)
-  const sell = (/** @type {number} */ need, /** @type {string} */ date, /** @type {number} */ min, /** @type {"refill" | "dry"} */ reason) => {
+  const sell = (/** @type {number} */ need, /** @type {string} */ date, /** @type {boolean} */ only, /** @type {"refill" | "dry"} */ reason) => {
     let gross = need;
     for (let i = 0; i < 20; i++) {
-      const next = need + saleTax(sellOldestFirst(lots, gross, date, level, { minDays: min, dryRun: true }).sales, date);
+      const next = need + saleTax(sellOldestFirst(lots, gross, date, level, { longOnly: only, dryRun: true }).sales, date);
       if (Math.abs(next - gross) < 0.005) { gross = next; break; }
       gross = next;
     }
-    const done = sellOldestFirst(lots, gross, date, level, { minDays: min });
+    const done = sellOldestFirst(lots, gross, date, level, { longOnly: only });
     /** @type {Record<string, number>} */
     const byHolder = {};
     const tax = saleTax(done.sales, date, byHolder);
@@ -261,9 +261,9 @@ function cash(x, ends, byPeriod, taxAt, taxAfter) {
         const horizonEnd = addMonths(date, 12 * eq.k);
         const goals = (x.outflows ?? []).filter((o) => o.date > date && o.date <= horizonEnd).reduce((a, o) => a + o.amount, 0);
         const need = eq.k * incomeIn(planYearNo + 1) + goals - (pool + principalAfter[k]);
-        if (need > CASH_EPS) { const got = sell(need, date, minDays, "refill"); pool += got; sold += got; }
+        if (need > CASH_EPS) { const got = sell(need, date, longOnly, "refill"); pool += got; sold += got; }
       }
-      if (pool < -CASH_EPS) { const got = sell(-pool, date, 0, "dry"); pool += got; sold += got; }
+      if (pool < -CASH_EPS) { const got = sell(-pool, date, false, "dry"); pool += got; sold += got; }
     }
     if (pool < -CASH_EPS && shortfall < 0) shortfall = k;
     minCash = Math.min(minCash, pool);

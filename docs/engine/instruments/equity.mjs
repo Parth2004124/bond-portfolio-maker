@@ -1,9 +1,10 @@
 // @ts-check
 // The Nifty 50 index-fund sleeve (blueprint module 5): lots bought on a date at a cost, valued by an index
 // level that grows at the plan's equity return, and sold oldest lot first to refill the safe part. A lot
-// held more than 12 months, counted in days (sold on day 366 or later), is long-term; its gain is taxed by
-// the tax engine as a long-term equity gain, an earlier sale's as a short-term one.
-import { daysBetween, toDay } from "../core/dates.mjs";
+// held more than 12 months is long-term: sold after the same date one year on (fault-finder P8-01; a lot
+// bought on 31 Jan 2027 and sold on 31 Jan 2028 is short-term, leap year or not). Its gain is taxed by the
+// tax engine as a long-term equity gain, an earlier sale's as a short-term one.
+import { daysBetween, heldMoreThan12Months, toDay } from "../core/dates.mjs";
 
 /**
  * @typedef {object} Lot
@@ -38,14 +39,14 @@ export function openLots(lots, start) {
   });
 }
 
-/** Is a lot bought on one date and sold on another long-term? More than 12 months, in days. @param {string} bought @param {string} sold */
-export const isLongTerm = (bought, sold) => daysBetween(bought, sold) > 365;
+/** Is a lot bought on one date and sold on another long-term? Sold after the same date a year on. @param {string} bought @param {string} sold */
+export const isLongTerm = (bought, sold) => heldMoreThan12Months(bought, sold);
 
 /**
- * Sell lots, oldest first, for gross proceeds of `amount` at index level `level`. Lots held fewer than
- * `minDays` days are left alone. Changes `lots` in place unless `dryRun`.
+ * Sell lots, oldest first, for gross proceeds of `amount` at index level `level`. With `longOnly`, lots
+ * that would be short-term are left alone. Changes `lots` in place unless `dryRun`.
  * @param {HeldLot[]} lots @param {number} amount @param {string} date @param {number} level
- * @param {{ minDays?: number, dryRun?: boolean }} [opts]
+ * @param {{ longOnly?: boolean, dryRun?: boolean }} [opts]
  * @returns {{ sales: Sale[], proceeds: number }}
  */
 export function sellOldestFirst(lots, amount, date, level, opts = {}) {
@@ -56,10 +57,10 @@ export function sellOldestFirst(lots, amount, date, level, opts = {}) {
   let left = amount;
   for (const { l } of order) {
     if (left <= 1e-9) break;
-    const days = daysBetween(l.bought, date);
-    if (l.units <= 1e-12 || days < (opts.minDays ?? 0)) continue;
+    const days = daysBetween(l.bought, date), long = isLongTerm(l.bought, date);
+    if (l.units <= 1e-12 || (opts.longOnly && !long)) continue;
     const units = Math.min(l.units, left / level), proceeds = units * level, cost = (l.cost * units) / l.units;
-    sales.push({ holder: l.holder, bought: l.bought, units, proceeds, cost, gain: proceeds - cost, long: days > 365, days });
+    sales.push({ holder: l.holder, bought: l.bought, units, proceeds, cost, gain: proceeds - cost, long, days });
     if (!opts.dryRun) { l.cost -= cost; l.units -= units; }
     left -= proceeds;
   }

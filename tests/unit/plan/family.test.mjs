@@ -10,15 +10,21 @@ const inRegistry = (/** @type {string[]} */ uses) => { for (const u of uses) ass
 const rich = (/** @type {string} */ id, /** @type {any} */ more = {}) => ({ id, kind: "individual", ageBand: "below60", otherIncome: { slabOther: 3000000 }, ...more });
 const tax = { files: [R26] };
 
-test("equity lots: returns by year, opening, and the 12-month line counted in days", () => {
+test("equity lots: returns by year, opening, and the 12-month line by calendar date (P8-01)", () => {
   assert.equal(equity.returnFor(0.1, 5), 0.1);
   assert.equal(equity.returnFor([0.1, -0.2, 0.05], 1), -0.2);
   assert.equal(equity.returnFor([0.1, -0.2, 0.05], 9), 0.05);
   assert.throws(() => equity.returnFor([], 0), /rate or a list/);
   assert.throws(() => equity.openLots([{ cost: -1 }], "2026-04-01"), /0 or more/);
   assert.throws(() => equity.openLots([{ cost: 1, bought: "2026-05-01" }], "2026-04-01"), /on or before/);
-  assert.equal(equity.isLongTerm("2026-03-31", "2027-03-31"), false);   // day 365
-  assert.equal(equity.isLongTerm("2026-03-30", "2027-03-31"), true);    // day 366
+  assert.equal(equity.isLongTerm("2026-03-31", "2027-03-31"), false);   // the same date a year on
+  assert.equal(equity.isLongTerm("2026-03-30", "2027-03-31"), true);
+  // leap years: a year on is the same date, 365 or 366 days later
+  assert.equal(equity.isLongTerm("2027-01-31", "2028-01-31"), false);   // 365 days, across 29 Feb 2028
+  assert.equal(equity.isLongTerm("2028-01-31", "2029-01-31"), false);   // 366 days
+  assert.equal(equity.isLongTerm("2027-01-31", "2028-02-01"), true);
+  assert.equal(equity.isLongTerm("2028-02-29", "2029-02-28"), false);
+  assert.equal(equity.isLongTerm("2028-02-29", "2029-03-01"), true);
   assert.throws(() => equity.sellOldestFirst([], -1, "2026-04-01", 1), /0 or more/);
 });
 
@@ -27,7 +33,7 @@ test("lots are sold oldest first, young lots can be left alone, and a dry run ch
   const dry = equity.sellOldestFirst(lots, 400, "2026-06-01", 2, { dryRun: true });
   assert.deepEqual(dry.sales.map((s) => [s.holder, s.long]), [["b", true], ["a", false]]);
   near(lotsValue(lots, 2), 500);
-  const kept = equity.sellOldestFirst(lots, 1000, "2026-06-01", 2, { minDays: 366 });
+  const kept = equity.sellOldestFirst(lots, 1000, "2026-06-01", 2, { longOnly: true });
   assert.deepEqual(kept.sales.map((s) => s.holder), ["b"]);
   near(kept.proceeds, 300);
   near(kept.sales[0].gain, 200);
@@ -35,13 +41,18 @@ test("lots are sold oldest first, young lots can be left alone, and a dry run ch
   function lotsValue(/** @type {any} */ l, /** @type {number} */ lv) { return equity.lotsValue(l, lv); }
 });
 
-test("the blueprint's day-365 and day-366 sales: 20% short-term, then 12.5% long-term", () => {
+test("a sale on the same date a year on is short-term at 20%; a day later, long-term at 12.5% (P8-01)", () => {
   const run = (/** @type {string} */ bought) => plan.project({ start: "2027-03-01", periods: 1, period: "month", income: { monthly: 400000, keep: false },
     pool: { opening: 0, rate: 0, owners: { a: 1 } }, holders: [rich("a")], tax, equity: { lots: [{ holder: "a", bought, cost: 100000, value: 1000000 }], returns: 0, k: 1 } });
   const short = run("2026-03-31"), long = run("2026-03-30");
   const sShort = /** @type {any[]} */ (short.equitySales)[0], sLong = /** @type {any[]} */ (long.equitySales)[0];
   assert.equal(sShort.days, 365); assert.equal(sShort.long, false);
   assert.equal(sLong.days, 366); assert.equal(sLong.long, true);
+  // across a leap year, 366 days to the same date is still short-term
+  const leap = plan.project({ start: "2029-01-01", periods: 1, period: "month", income: { monthly: 400000, keep: false },
+    pool: { opening: 0, rate: 0, owners: { a: 1 } }, holders: [rich("a")], tax, equity: { lots: [{ holder: "a", bought: "2028-01-31", cost: 100000, value: 1000000 }], returns: 0, k: 1 } });
+  const sLeap = /** @type {any[]} */ (leap.equitySales)[0];
+  assert.equal(sLeap.days, 366); assert.equal(sLeap.long, false);
   // 30% slab income elsewhere, so each gain is taxed at its own rate with 4% cess (and no surcharge below Rs 50 lakh)
   near(/** @type {any} */ (short.gainsPaid).a["2026-27"], 0.2 * 1.04 * sShort.gain);
   near(/** @type {any} */ (long.gainsPaid).a["2026-27"], 0.125 * 1.04 * (sLong.gain - 125000));
@@ -63,11 +74,11 @@ test("after a fall nothing is sold unless cash would run dry; a dry month sells 
   assert.equal(dry.ok, true);
 });
 
-test("with tax, the first year's refill waits for lots to reach day 366; the second year's goes ahead", () => {
+test("with tax, the first year's refill waits for lots held more than 12 months; the second year's goes ahead", () => {
   const r = plan.project({ start: "2026-04-01", periods: 36, period: "month", income: { monthly: 10000, keep: false },
     pool: { opening: 300000, rate: 0, owners: { a: 1 } }, holders: [rich("a")], tax, equity: { lots: [{ holder: "a", cost: 800000 }], returns: 0.1, k: 5 } });
   const sales = /** @type {any[]} */ (r.equitySales);
-  // 31 Mar 2027 is day 364: below its 5-year target of Rs 6 lakh, but nothing is sold
+  // on 31 Mar 2027 the lot is under a year old: below its 5-year target of Rs 6 lakh, but nothing is sold
   assert.equal(r.rows[11].equitySold, 0);
   near(r.rows[11].cash, 180000);
   assert.ok(sales.length === 1 && sales[0].date === "2028-03-31" && sales[0].long && sales[0].reason === "refill");
@@ -212,6 +223,17 @@ test("stress cases run through the projection, and the largest issuer's default 
   const d = stress.largestIssuerDefaults(x, { recovery: 0.3, stopYears: 3 });
   const hit = d.x.holdings?.filter((h) => h.issuer === "Alpha Finance") ?? [];
   assert.deepEqual(hit.map((h) => h.flows), [[{ date: "2029-04-01", interest: 0, principal: 300000 }], [{ date: "2029-04-01", interest: 0, principal: 300000 }]]);
+  // the worst case carries every disputed input's worse value, and the projection's own readings are at their costlier side (P8-03)
+  assert.deepEqual(s.worstCovers.readings, ["tax.rebate.relief-with-gains", "picker.discount-gain", "picker.accrued-setoff", "equity.losses"]);
+  inRegistry(s.worstCovers.readings.filter((id) => !id.startsWith("tax.")));
+  assert.ok("rebate.relief-with-gains" in R26.rules);
+  const lowScss = { id: "scss-rate", label: "SCSS at 7.4% after 31 Dec", apply: (/** @type {any} */ p) => ({ ...p, holdings: p.holdings.map((/** @type {any} */ h) => h.kind === "scss" ? { ...h, flows: h.flows.map((/** @type {any} */ f) => ({ ...f, interest: (f.interest * 0.074) / 0.082 })) } : h) }) };
+  const withDisputed = stress.stressCases(x, { disputed: [lowScss] });
+  const w = Object.fromEntries(withDisputed.cases.map((c) => [c.id, c]));
+  assert.ok(w["disputed-scss-rate"].applies);
+  assert.ok(/** @type {number} */ (w["disputed-scss-rate"].final) < /** @type {number} */ (by["reinvest-lower"].final + 1e9));
+  assert.ok(/** @type {number} */ (w.worst.final) < /** @type {number} */ (by.worst.final));
+  assert.deepEqual(withDisputed.worstCovers.disputed, ["scss-rate"]);
   const plain = { ...x, equity: undefined, holdings: x.holdings?.filter((h) => h.kind !== "corporate") };
   const none = stress.stressCases(plain).cases;
   assert.ok(none.filter((c) => !c.applies).map((c) => c.id).join(",") === "equity-lower,equity-fall,equity-both,inflation-high,largest-default");
@@ -235,13 +257,19 @@ test("one parent from a date (R1-21): the survivor holds everything, SCSS is rep
   const base = plan.project(x), died = plan.project(d.x);
   assert.equal(died.taxByHolderYear.m?.["2028-29"], undefined);
   assert.ok(died.taxByHolderYear.f["2028-29"].added > base.taxByHolderYear.f["2028-29"].added);
-  // the survivor may continue it only within the cap: here the father already holds Rs 30 lakh
-  const cont = stress.oneParentFrom(x, { deceased: "m", survivor: "f", date: "2027-06-10", savingsRate: 0.04, claimDays: 180, cap: 3000000, survivorMayContinue: true });
+  // SCSS 2019 para 7(3): a spouse with an account of their own can't continue the deceased's, whatever the cap (P8-02)
+  const cont = stress.oneParentFrom(x, { deceased: "m", survivor: "f", date: "2027-06-10", savingsRate: 0.04, claimDays: 180, cap: 6000000, survivorMayContinue: true });
   assert.equal(cont.scssContinued, false);
-  assert.ok(cont.notes.some((n) => /past the SCSS cap/.test(n)));
-  const roomy = stress.oneParentFrom(x, { deceased: "m", survivor: "f", date: "2027-06-10", savingsRate: 0.04, claimDays: 180, cap: 6000000, survivorMayContinue: true });
+  assert.ok(cont.notes.some((n) => /account of their own/.test(n)));
+  assert.equal(cont.x.holdings?.find((h) => h.id === "scss@m")?.flows.at(-1)?.date, "2027-12-07");
+  // a survivor with no account of their own may continue it within the cap
+  const noOwn = { ...x, holdings: x.holdings?.filter((h) => h.id !== "scss@f") };
+  const roomy = stress.oneParentFrom(noOwn, { deceased: "m", survivor: "f", date: "2027-06-10", savingsRate: 0.04, claimDays: 180, cap: 3000000, survivorMayContinue: true });
   assert.equal(roomy.scssContinued, true);
   assert.deepEqual(roomy.x.holdings?.find((h) => h.id === "scss@m")?.flows, x.holdings?.find((h) => h.id === "scss@m")?.flows);
+  const over = stress.oneParentFrom(noOwn, { deceased: "m", survivor: "f", date: "2027-06-10", savingsRate: 0.04, claimDays: 180, cap: 2000000, survivorMayContinue: true });
+  assert.equal(over.scssContinued, false);
+  assert.ok(over.notes.some((n) => /past the SCSS cap/.test(n)));
   assert.equal(plan.ownerAt(d.x, "m", "2027-06-09"), "m");
   assert.equal(plan.ownerAt(d.x, "m", "2027-06-10"), "f");
   assert.throws(() => plan.project({ ...x, transfers: [{ from: "m", to: "nobody", date: "2027-01-01" }] }), /No holder nobody/);

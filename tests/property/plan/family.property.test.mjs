@@ -1,10 +1,10 @@
 // The refill rule (blueprint module 6), checked on random plans: nothing is sold after a fall unless cash
 // would run dry; after a refill the safe part holds its k years whenever there was equity enough; cash
-// never goes below zero while any equity is left; and with tax a refill never sells a lot before day 366.
+// never goes below zero while any equity is left; and with tax a refill never sells a lot held 12 months or less.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { check, fc } from "../../helpers/property.mjs";
-import { plan } from "../../../docs/engine/index.mjs";
+import { plan, equity } from "../../../docs/engine/index.mjs";
 import { R26 } from "../../helpers/tax.mjs";
 
 const arbPlan = fc.record({
@@ -34,12 +34,12 @@ test("the refill rule holds on random year-end plans", () => {
   }), { runs: 300 });
 });
 
-test("with tax, a refill never sells a lot before day 366, and gains tax is set aside only on gains", () => {
+test("with tax, a refill never sells a lot held 12 months or less, and gains tax is set aside only on gains", () => {
   check(fc.property(arbPlan, (p) => {
     const r = plan.project({ start: "2026-04-01", periods: 12 * Math.min(p.years, 4), period: "month", income: { monthly: p.yearly / 12, keep: false },
       pool: { opening: p.cash, rate: p.safeRate, owners: { a: 1 } }, holders: [{ id: "a", kind: "individual", ageBand: "below60", otherIncome: { slabOther: 600000 } }],
       tax: { files: [R26] }, equity: { lots: [{ holder: "a", cost: p.equity }], returns: p.returns, k: p.k } });
-    for (const s of /** @type {any[]} */ (r.equitySales)) if (s.reason === "refill") assert.ok(s.days >= 366, `refill sold a lot on day ${s.days}`);
+    for (const s of /** @type {any[]} */ (r.equitySales)) if (s.reason === "refill") assert.ok(s.long && equity.isLongTerm(s.bought, s.date), `refill sold a lot held ${s.days} days`);
     for (const v of Object.values(/** @type {any} */ (r.gainsPaid).a ?? {})) assert.ok(/** @type {number} */ (v) >= -1e-6);
   }), { runs: 40 });
 });

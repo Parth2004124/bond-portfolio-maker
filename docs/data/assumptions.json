@@ -583,10 +583,10 @@
     {
       "id": "equity.refill-rule",
       "label": "When equity is sold to refill the safe part",
-      "value": "at each plan year's end, if that year's equity return was 0 or more, sell oldest lot first, net of the gains tax, to bring cash plus principal still to come back to k years of next year's income plus needs due within k years; never a lot younger than 366 days unless cash would run dry; after a fall, sell only if cash would run dry",
+      "value": "at each plan year's end, if that year's equity return was 0 or more, sell oldest lot first, net of the gains tax, to bring cash plus principal still to come back to k years of next year's income plus needs due within k years; never a lot held 12 months or less (sold on or before the same date a year after it was bought) unless cash would run dry; after a fall, sell only if cash would run dry",
       "unit": "method",
       "kind": "default",
-      "reason": "The blueprint's refill rule, as written; with tax left out a lot's age changes nothing, so the 366-day hold applies only when tax is modelled",
+      "reason": "The blueprint's refill rule, as written; with tax left out a lot's age changes nothing, so the 12-month hold applies only when tax is modelled",
       "source": {
         "title": "Family Investment Planner blueprint, module 6 and R1-03",
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
@@ -648,12 +648,12 @@
     {
       "id": "plan.death-case",
       "label": "One parent from a date",
-      "value": "the survivor holds everything from that date; the deceased's SCSS is closed and repaid to the nominee with the savings rate during the claim, or continued by an eligible survivor who is joint holder or sole nominee unless that passes the SCSS cap; the money is reinvested",
+      "value": "the survivor holds everything from that date; the deceased's SCSS is closed and repaid to the nominee with the savings rate during the claim; a spouse who is joint holder or sole nominee may continue it only if they hold no SCSS account of their own (SCSS 2019 para 7(3)) and within the cap, which never happens when both parents hold their own accounts; the money is reinvested",
       "unit": "method",
       "kind": "reading",
       "caPoint": true,
       "source": {
-        "title": "Family Investment Planner blueprint, R1-21 and the SCSS death item (research dossier Module 13)",
+        "title": "Family Investment Planner blueprint, R1-21 and the SCSS death item (research dossier Module 13); SCSS 2019 para 7(3), per fault-finder P8-02",
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       }

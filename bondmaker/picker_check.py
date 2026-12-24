@@ -20,6 +20,16 @@ BANDS = ["AAA", "AA", "A", "BBB", "BB", "B", "C", "D"]
 SOVEREIGN = {"gsec", "tbill", "sdl"}
 
 
+def held_more_than_12_months(bought: str, sold: str) -> bool:
+    """Sold after the same date a year on (the engine's heldMoreThan12Months; 29 Feb rolls to 28 Feb)."""
+    b = d(bought)
+    try:
+        year_on = b.replace(year=b.year + 1)
+    except ValueError:
+        year_on = b.replace(year=b.year + 1, day=28)
+    return d(sold) > year_on
+
+
 def d(s: str) -> date:
     return date.fromisoformat(s)
 
@@ -89,7 +99,7 @@ def lot_value(o: dict, h: dict, case: dict) -> float:
         days = (d(dt) - d(settle)).days
         if principal > 0 and gain > 0:
             # held to maturity: long-term bond gain or slab, whichever costs more, until a CA confirms
-            tax += gain * (max(h["bondGainRate"], tau) if o["kind"] != "tbill" and days > 365 else tau)
+            tax += gain * (max(h["bondGainRate"], tau) if o["kind"] != "tbill" and held_more_than_12_months(settle, dt) else tau)
         pv += (interest + principal - tax) / (1 + case["reinvest"] * (1 - tau)) ** (days / 365)
     c = cost(o)
     years = (d(o["maturity"]) - d(settle)).days / 365

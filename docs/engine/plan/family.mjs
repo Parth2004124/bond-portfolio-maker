@@ -4,7 +4,7 @@
 // stress cases and the one-parent case all run through the same month-by-month model.
 import { cashFlows } from "../instruments/bond.mjs";
 import { scssFlows } from "../instruments/scss.mjs";
-import { daysBetween, toDay } from "../core/dates.mjs";
+import { heldMoreThan12Months, toDay } from "../core/dates.mjs";
 import { reachesAge } from "../tax/age.mjs";
 
 /**
@@ -52,7 +52,7 @@ export function pickToHoldings(picked, offers, settle) {
     const flows = o.kind === "tbill"
       ? [{ date: o.maturity, interest: gainPerLot * p.lots, principal: (o.lotFace * o.price * p.lots) / 100 }]
       : cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, settle).map((f) => {
-        const long = f.principal > 0 && gainPerLot > 0 && daysBetween(settle, f.date) > 365;
+        const long = f.principal > 0 && gainPerLot > 0 && heldMoreThan12Months(settle, f.date);
         // a shorter-held gain at maturity is slab income, booked with the interest
         const short = f.principal > 0 && gainPerLot > 0 && !long ? gainPerLot : 0;
         return { date: f.date, interest: (f.interest + short) * p.lots, principal: (f.principal - short) * p.lots, ...(long ? { gain: gainPerLot * p.lots } : {}) };

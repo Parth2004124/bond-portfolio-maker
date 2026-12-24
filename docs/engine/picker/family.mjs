@@ -7,7 +7,7 @@
 import { pickWithTax } from "./rates.mjs";
 import { lotCost, lotLoss } from "./bond-picker.mjs";
 import { cashFlows } from "../instruments/bond.mjs";
-import { daysBetween, taxYearDates, taxYearOf } from "../core/dates.mjs";
+import { daysBetween, heldMoreThan12Months, taxYearDates, taxYearOf } from "../core/dates.mjs";
 import { bestRegime, taxUnder } from "../tax/holder.mjs";
 import { rulesFor } from "../tax/rules.mjs";
 import { ageBand } from "../tax/age.mjs";
@@ -54,7 +54,7 @@ export function incomeByYear(x, holdings) {
       const off = Math.min(accrued, f.interest);
       accrued -= off;
       add(f.date, "slabOther", f.interest - off);
-      if (f.principal > 0 && gain > 0) add(f.date, daysBetween(x.settle, f.date) > 365 ? "bondLong" : "slabOther", gain);
+      if (f.principal > 0 && gain > 0) add(f.date, heldMoreThan12Months(x.settle, f.date) ? "bondLong" : "slabOther", gain);
     }
   }
   return out;

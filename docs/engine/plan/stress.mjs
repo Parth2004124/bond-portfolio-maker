@@ -59,11 +59,13 @@ export function largestIssuerDefaults(x, o) {
 /**
  * One parent from a date (R1-21): the survivor holds everything from then on, so one rebate is lost.
  * The deceased's SCSS account is closed and repaid to the nominee (the survivor), with interest at the
- * scheme rate to the date of death and at the savings rate until the claim is paid; if the survivor may
- * continue it (joint holder or sole nominee, and eligible) it runs on in the survivor's name, unless that
- * would take the survivor past the SCSS cap. The money is reinvested in the cash pool.
+ * scheme rate to the date of death and at the savings rate until the claim is paid. SCSS 2019 para 7(3)
+ * lets a spouse continue the account only if they hold no SCSS account of their own (fault-finder P8-02),
+ * and then within the cap; a survivor with their own account, as every eligible parent in this plan has,
+ * sees it closed. The money is reinvested in the cash pool.
  * @param {ProjectionInput} x
  * @param {{ deceased: string, survivor: string, date: string, savingsRate: number, claimDays: number, cap: number, survivorMayContinue?: boolean }} d
+ *   survivorMayContinue: the survivor is the spouse and joint holder or sole nominee, and eligible
  */
 export function oneParentFrom(x, d) {
   toDay(d.date);
@@ -71,8 +73,9 @@ export function oneParentFrom(x, d) {
   const notes = [];
   const scssOf = (/** @type {string} */ id) => (x.holdings ?? []).filter((h) => h.owner === id && h.scss).reduce((a, h) => a + /** @type {any} */ (h.scss).deposit, 0);
   let continued = false;
-  if (d.survivorMayContinue) {
-    if (scssOf(d.survivor) + scssOf(d.deceased) <= d.cap) continued = true;
+  if (d.survivorMayContinue && scssOf(d.deceased) > 0) {
+    if (scssOf(d.survivor) > 0) notes.push("The survivor holds an SCSS account of their own, so the deceased's is closed and repaid (SCSS 2019 para 7(3))");
+    else if (scssOf(d.deceased) <= d.cap) continued = true;
     else notes.push("Continuing the SCSS account would take the survivor past the SCSS cap, so it is closed and repaid");
   }
   const holdings = (x.holdings ?? []).map((h) => {
@@ -85,9 +88,24 @@ export function oneParentFrom(x, d) {
 }
 
 /**
- * The stress cases for a plan, each run through the projection.
+ * The CA readings the projection itself already takes at their costlier, lower-income side, so the base
+ * plan and every stress case, the worst included, already carry them (fault-finder P8-03).
+ */
+export const COSTLIER_READINGS = Object.freeze([
+  { id: "tax.rebate.relief-with-gains", what: "no rebate relief when gains push income past Rs 12 lakh (in each tax year's rules file)" },
+  { id: "picker.discount-gain", what: "a discount gain held to maturity at the costlier of 12.5% and slab" },
+  { id: "picker.accrued-setoff", what: "the projection taxes each coupon in full, with no set-off of accrued interest bought" },
+  { id: "equity.losses", what: "equity losses not set against gains" },
+]);
+
+/**
+ * The stress cases for a plan, each run through the projection. `disputed` lists the worse value of each
+ * disputed input (each a change to the plan, which the caller makes from its inputs, such as a lower SCSS
+ * rate after 31 Dec or the plain senior FD rate without We-care); each runs on its own and all run together
+ * in the worst case (fault-finder P8-03).
  * @param {ProjectionInput} x
- * @param {{ equityLowerBy?: number, equityFall?: number, reinvestLowerBy?: number, inflationHigh?: number, recovery?: number, stopYears?: number, reinvestTable?: number[] }} [o]
+ * @param {{ equityLowerBy?: number, equityFall?: number, reinvestLowerBy?: number, inflationHigh?: number, recovery?: number, stopYears?: number, reinvestTable?: number[],
+ *   disputed?: Array<{ id: string, label: string, apply: (p: ProjectionInput) => ProjectionInput }> }} [o]
  */
 export function stressCases(x, o = {}) {
   const lower = o.equityLowerBy ?? 0.04, fall = o.equityFall ?? 0.59, cut = o.reinvestLowerBy ?? 0.01, infl = o.inflationHigh ?? 0.06;
@@ -102,12 +120,16 @@ export function stressCases(x, o = {}) {
     { id: "inflation-high", label: `Income rising at ${infl * 100}% a year`, input: (x.income.growth ?? 0) > 0 ? incomeGrowthAt(x, infl) : null, why: "the income is flat" },
     { id: "largest-default", label: `The largest corporate issuer defaults, ${recovery * 100}% recovered after ${stopYears} years`, input: dflt.issuer ? dflt.x : null, why: "no corporate bonds in the plan" },
   ];
+  for (const d of o.disputed ?? []) cases.push({ id: `disputed-${d.id}`, label: d.label, input: d.apply(x) });
   let worst = incomeGrowthAt(reinvestLower(dflt.x, cut), infl);
   if (worst.equity) worst = equityFallFirstYear(worst, fall);
-  cases.push({ id: "worst", label: "Worst case: all of the above but the 4-point equity case", input: worst });
+  for (const d of o.disputed ?? []) worst = d.apply(worst);
+  cases.push({ id: "worst", label: "Worst case: all of the above but the 4-point equity case, with the worse value of every disputed input", input: worst });
   for (const r of o.reinvestTable ?? [0.05, 0.06, 0.07, 0.08, 0.09]) cases.push({ id: `reinvest-${Math.round(r * 1000) / 10}`, label: `Money reinvested at ${Math.round(r * 1000) / 10}%`, input: reinvestAt(x, r) });
   const uses = ["stress.equity-lower", "stress.equity-fall", "stress.reinvest-lower", "stress.inflation-high", "stress.reinvest-table", "credit.recovery", "credit.default-income-stop"];
-  return { uses, cases: cases.map((c) => {
+  const worstCovers = { readings: COSTLIER_READINGS.map((r) => r.id), disputed: (o.disputed ?? []).map((d) => d.id),
+    note: "Every CA reading the projection applies is already at its costlier side in the plan itself, so the worst case carries the lowest-income reading of each." };
+  return { uses, worstCovers, cases: cases.map((c) => {
     if (!c.input) return { id: c.id, label: c.label, applies: false, why: c.why };
     const r = project(c.input);
     return { id: c.id, label: c.label, applies: true, ok: r.ok, final: r.final, target: r.target, margin: r.final - r.target, minCash: r.minCash, firstShortfall: r.firstShortfall,
