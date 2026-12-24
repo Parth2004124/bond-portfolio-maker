@@ -112,3 +112,12 @@ test("the cheaper regime is chosen per holder, and the plan's added tax is the d
   near(a.added, (60000 + 0.15 * 100000) * 1.04);  // 0 before, 78,000 after
   assert.equal(tax.addedTax(ind(0), {}, R26).added, 0);
 });
+
+test("surcharge relief at a threshold doesn't recurse for ever when subtraction leaves income a hair above it", () => {
+  // found by the family property test: these amounts once overflowed the stack at the Rs 1 crore threshold
+  const r = tax.bestRegime({ kind: "individual", ageBand: "below60", income: { slabOther: 1271604.4479999999, equityLong: 12122754.912 } }, R26);
+  assert.ok(Number.isFinite(r.chosen.tax) && r.chosen.tax > 0);
+  // and the result is continuous across the threshold: a rupee more income costs at most about a rupee more tax
+  const more = tax.bestRegime({ kind: "individual", ageBand: "below60", income: { slabOther: 1271605.4479999999, equityLong: 12122754.912 } }, R26);
+  assert.ok(more.chosen.tax - r.chosen.tax >= 0 && more.chosen.tax - r.chosen.tax < 2);
+});

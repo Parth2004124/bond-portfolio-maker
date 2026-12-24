@@ -14,3 +14,7 @@ export * as solve from "./plan/solve.mjs";
 export * as picker from "./picker/bond-picker.mjs";
 export * as pickerTax from "./picker/rates.mjs";
 export * as pickerFamily from "./picker/family.mjs";
+export * as equity from "./instruments/equity.mjs";
+export * as allocate from "./plan/allocate.mjs";
+export * as family from "./plan/family.mjs";
+export * as stress from "./plan/stress.mjs";

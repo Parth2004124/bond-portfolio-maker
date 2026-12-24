@@ -8,12 +8,24 @@ import { pickWithTax } from "./rates.mjs";
 import { lotCost, lotLoss } from "./bond-picker.mjs";
 import { cashFlows } from "../instruments/bond.mjs";
 import { daysBetween, taxYearDates, taxYearOf } from "../core/dates.mjs";
-import { bestRegime } from "../tax/holder.mjs";
+import { bestRegime, taxUnder } from "../tax/holder.mjs";
 import { rulesFor } from "../tax/rules.mjs";
 import { ageBand } from "../tax/age.mjs";
 
 /** Each holder's total income at which the new regime's rebate stops (s.156): the cliff the split search aims under. */
 const REBATE_LINE = 1200000;
+
+/**
+ * A holder's other income as the new regime's rebate test counts it in the first tax year: salary or
+ * pension after the standard deduction, gains included (fault-finder note on P7-01).
+ * @param {FamilyInput} x @param {FamilyInput["holders"][number]["tax"]} h
+ */
+export function otherTotal(x, h) {
+  const income = h.otherIncome ?? {};
+  if (!Object.values(income).some((v) => v > 0)) return 0;
+  const y = taxYearOf(x.settle), band = h.kind === "huf" ? undefined : h.dob ? ageBand(h.dob, y).ageBand : (h.ageBand ?? "below60");
+  return taxUnder(/** @type {any} */ ({ kind: h.kind, ageBand: band, income }), "new", rulesFor(y, x.files)).totalIncome;
+}
 
 /**
  * @typedef {import("./bond-picker.mjs").Offer} Offer
@@ -121,7 +133,7 @@ export function pickForFamily(x, highs) {
     free.forEach((_, i) => starts.push(free.map((__, j) => (i === j ? freeMoney : 0))));
     const best = Math.max(0.0001, ...x.offers.map((o) => (o.coupon ?? 0) / (o.price / 100)));
     free.forEach(({ tax: h }, i) => {
-      const room = Math.max(0, REBATE_LINE - Object.values(h.otherIncome ?? {}).reduce((a, b) => a + b, 0));
+      const room = Math.max(0, REBATE_LINE - otherTotal(x, h));
       const mine = Math.min(freeMoney, room / best), rest = (freeMoney - mine) / Math.max(1, n - 1);
       starts.push(free.map((__, j) => (i === j ? mine : n > 1 ? rest : mine)));
     });
@@ -152,7 +164,7 @@ export function pickForFamily(x, highs) {
       const inc = incomeByYear(x, best.pick.holdings)[h.id] ?? {};
       const top = Math.max(0, ...Object.values(inc).map((y) => y.slabOther + y.bondLong));
       if (!(mine > 0 && top > 0)) continue;
-      const other = Object.values(h.otherIncome ?? {}).reduce((a, b) => a + b, 0);
+      const other = otherTotal(x, h);
       const line = Math.floor((((REBATE_LINE - other) / top) * mine) / 10000) * 10000;
       for (const d of [0, 10000, 20000, 30000, 50000]) {
         const target = Math.min(freeMoney, Math.max(0, line - d));

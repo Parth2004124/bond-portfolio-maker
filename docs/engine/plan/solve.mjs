@@ -30,6 +30,8 @@ import { ageBand } from "../tax/age.mjs";
  * @property {boolean} keep                    keep the capital, or use it up by the end
  * @property {false | (TaxSettings & { holders: Holder[], owners: Record<string, number> })} tax
  * @property {Holding[]} [holdings]            fixed holdings beside the cash (bond picking is step 6)
+ * @property {{ share: number, returns: number | number[], k: number }} [equity]  a share of the capital in the
+ *   equity sleeve, owned in the same shares as the cash
  */
 
 const DEFAULT_START = "2026-04-01";
@@ -57,9 +59,11 @@ export function toProjection(s, capital, monthly) {
   return {
     start: s.start ?? DEFAULT_START, periods: yearly ? years : 12 * years, period: yearly ? "year" : "month",
     income: { monthly, growth: s.growth, keep: s.keep },
-    pool: { opening: capital, rate: s.yield, owners: s.tax ? s.tax.owners : undefined },
+    pool: { opening: capital * (1 - (s.equity?.share ?? 0)), rate: s.yield, owners: s.tax ? s.tax.owners : undefined },
     holdings: s.holdings, holders: s.tax ? s.tax.holders : undefined,
     tax: s.tax ? { files: s.tax.files, balanceLag: s.tax.balanceLag, refundLag: s.tax.refundLag, maxRounds: s.tax.maxRounds } : false,
+    ...(s.equity && s.equity.share > 0 ? { equity: { returns: s.equity.returns, k: s.equity.k,
+      lots: s.tax ? Object.entries(s.tax.owners).map(([holder, w]) => ({ holder, cost: capital * /** @type {any} */ (s.equity).share * w })) : [{ cost: capital * s.equity.share }] } } : {}),
   };
 }
 

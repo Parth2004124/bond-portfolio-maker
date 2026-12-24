@@ -138,7 +138,9 @@ function compute(holder, regime, use, round, cut = 0) {
   // Surcharge by total income, capped on gains, with marginal relief at each threshold.
   const tiers = use(regime === "new" ? "surcharge.new" : "surcharge.old");
   let s = 0, threshold = 0;
-  for (const [t, r] of tiers) if (totalIncome > t) { s = r; threshold = t; }
+  // a paisa of tolerance: the relief step below re-computes the tax at the threshold, where floating-point
+  // subtraction can leave income a hair above it, which must not count as crossing it again
+  for (const [t, r] of tiers) if (totalIncome > t + 0.01) { s = r; threshold = t; }
   let surcharge = 0;
   if (s > 0) {
     const sg = gainsTax > 0 ? Math.min(s, use("surcharge.gains-cap")) : s;
