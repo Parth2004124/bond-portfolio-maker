@@ -96,7 +96,8 @@
       "url": "https://www.businesstoday.in/personal-finance/tax/story/government-clarifies-rs-75000-standard-deduction-in-new-tax-regime-for-salaried-employees-489253-2025-08-13",
       "checked": "2026-12-23",
       "level": "secondary",
-      "readBy": "research dossier, Module 1"
+      "readBy": "research dossier, Module 1",
+      "singleSource": true
     }
   },
   "rules": {
@@ -262,7 +263,8 @@
       },
       "unit": "rupees, from salary or pension",
       "source": "std-ded-secondary",
-      "label": "Standard deduction on salary or pension"
+      "label": "Standard deduction on salary or pension",
+      "note": "Single source: a news report (Business Today, 13 Aug 2025). The primary text of s.19 was not read, so per the blueprint's data gate this figure stands only with Parth's confirmation or until the section is read"
     },
     "senior-deposit-deduction": {
       "value": 50000,
