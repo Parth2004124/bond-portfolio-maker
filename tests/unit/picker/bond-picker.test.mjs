@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { picker, bond } from "../../../docs/engine/index.mjs";
 import { highs, base, corp, holder } from "../../helpers/picker.mjs";
 
@@ -268,4 +269,19 @@ test("a search stopped by its node limit keeps a whole-lot plan, marked not prov
   assert.ok(r.value > 0.99 * full.value, `${r.value} vs ${full.value}`);
   assert.ok(r.leftover < 0.01 * x.money, `left ${r.leftover}`);
   assert.equal(r.band?.lo, full.band?.lo, "the same band is kept");
+});
+
+test("the fault-finder's probe: a node-limit stop is searched again and spends the money (P12-01, the real solver)", () => {
+  const f = JSON.parse(readFileSync(new URL("./fixtures/p12-01-probe.json", import.meta.url), "utf8"));
+  /** @type {string[]} */
+  const statuses = [];
+  const watch = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => { const r = highs.solve(lp, o); if (/\nGeneral/.test(lp)) statuses.push(r.Status); return r; } };
+  const r = picker.pickBonds(f.input, watch);
+  const e = f.expected;
+  assert.ok(statuses.includes("Unknown"), statuses.join(","));
+  assert.deepEqual([r.band?.lo, r.band?.hi], [e.band.lo, e.band.hi]);
+  assert.ok(r.value >= e.valueAtLeast - 0.01, `value ${r.value}`);
+  assert.ok(Math.abs(r.spent - e.spentAbout) < 20000, `spent ${r.spent}`);
+  assert.ok(r.leftover <= e.leftoverAtMost, `left ${r.leftover}`);
+  assert.equal(r.proven, e.proven);
 });

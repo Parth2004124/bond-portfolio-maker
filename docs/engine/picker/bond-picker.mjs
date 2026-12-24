@@ -480,9 +480,17 @@ export function pickBonds(x, highs) {
       lots = raw.map((v) => Math.round(v));
       // the solver's tolerances can leave a lot a hair off whole, and rounding can then cross a limit
       if (!keepsLimits(cols, lots, x, band)) { lots = repair(cols, raw, x, band); proven = false; } else proven = res.Status === "Optimal";
-      // a stop on the node limit can come back with no lots at all (HiGHS gives the objective, every column
-      // 0): the band's linear programme, rounded down and repaired, then stands in (fault-finder P12-01)
-      if (stopped && (!lots || !keepsLimits(cols, lots, x, band))) { lots = repair(cols, raw0, x, band); proven = false; }
+      // a stop on the node limit can come back with no lots at all (HiGHS gives the objective, every column 0)
+      // (fault-finder P12-01): the band is searched again without the node limit, to the time limit, which
+      // returns its lots; only if that too gives none does the band's linear programme, rounded down and
+      // repaired, stand in. Rounding down can pull every cap down with the total, so the repair is the last resort
+      if (stopped && (!lots || !keepsLimits(cols, lots, x, band))) {
+        const { mip_max_nodes: _, ...noNodes } = opts;
+        const again = highs.solve(model(cols, x, band, true), noNodes);
+        const got = cols.map((_, j) => Math.round(again.Columns?.[`x${j}`]?.Primal ?? 0));
+        lots = ["Optimal", "Time limit reached"].includes(again.Status) && keepsLimits(cols, got, x, band) ? got : repair(cols, raw0, x, band);
+        proven = false;
+      }
     }
     if (!lots || !keepsLimits(cols, lots, x, band)) continue;
     const value = lots.reduce((a, n, j) => a + n * cols[j].value, 0);

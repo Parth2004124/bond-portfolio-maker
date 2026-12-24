@@ -1,0 +1,291 @@
+{
+ "id": "fault-finder P12-01 probe",
+ "about": "Made-up bonds and holders, not any platform's listings. Built with tests/helpers/picker.mjs base(), corp() and holder(); input is exactly what is passed to pickBonds(input, highs) with the real HiGHS solver.",
+ "call": "import { pickBonds } from 'docs/engine/picker/bond-picker.mjs'; const r = pickBonds(fixture.input, highs);",
+ "input": {
+  "settle": "2026-12-24",
+  "horizon": "2035-12-31",
+  "reinvest": 0.07394,
+  "creditTables": {
+   "CRISIL": {
+    "agency": "CRISIL",
+    "asOf": "FY2026",
+    "points": {
+     "AA": [
+      [
+       1,
+       0.0005
+      ],
+      [
+       3,
+       0.0014
+      ]
+     ],
+     "A": [
+      [
+       3,
+       0.0058
+      ]
+     ],
+     "BBB": [
+      [
+       3,
+       0.0197
+      ]
+     ]
+    }
+   }
+  },
+  "recovery": 0.3,
+  "limits": {
+   "bands": [
+    {
+     "from": 0,
+     "perBond": 0.5,
+     "perIssuer": 0.6
+    },
+    {
+     "from": 200000,
+     "perBond": 0.35,
+     "perIssuer": 0.4
+    },
+    {
+     "from": 1000000,
+     "perBond": 0.1,
+     "perIssuer": 0.15
+    }
+   ],
+   "unverified": {
+    "perIssuer": 0.05,
+    "total": 0.1
+   },
+   "sdlPerState": 0.2,
+   "lpFrom": 5000000
+  },
+  "offers": [
+   {
+    "id": "b0",
+    "issuer": "Iss0",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 10000,
+    "price": 100,
+    "coupon": 0.085,
+    "frequency": "monthly",
+    "maturity": "2029-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b1",
+    "issuer": "Iss1",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 13333,
+    "price": 100,
+    "coupon": 0.08610000000000001,
+    "frequency": "monthly",
+    "maturity": "2030-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b2",
+    "issuer": "Iss2",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 16666,
+    "price": 100,
+    "coupon": 0.0872,
+    "frequency": "monthly",
+    "maturity": "2031-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b3",
+    "issuer": "Iss3",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 10000,
+    "price": 100,
+    "coupon": 0.0883,
+    "frequency": "monthly",
+    "maturity": "2029-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b4",
+    "issuer": "Iss4",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 13333,
+    "price": 100,
+    "coupon": 0.08940000000000001,
+    "frequency": "monthly",
+    "maturity": "2030-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b5",
+    "issuer": "Iss5",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 16666,
+    "price": 100,
+    "coupon": 0.085,
+    "frequency": "monthly",
+    "maturity": "2031-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b6",
+    "issuer": "Iss6",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 10000,
+    "price": 100,
+    "coupon": 0.08610000000000001,
+    "frequency": "monthly",
+    "maturity": "2029-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b7",
+    "issuer": "Iss7",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 13333,
+    "price": 100,
+    "coupon": 0.0872,
+    "frequency": "monthly",
+    "maturity": "2030-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b8",
+    "issuer": "Iss8",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 16666,
+    "price": 100,
+    "coupon": 0.0883,
+    "frequency": "monthly",
+    "maturity": "2031-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b9",
+    "issuer": "Iss9",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 10000,
+    "price": 100,
+    "coupon": 0.08940000000000001,
+    "frequency": "monthly",
+    "maturity": "2029-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b10",
+    "issuer": "Iss10",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 13333,
+    "price": 100,
+    "coupon": 0.085,
+    "frequency": "monthly",
+    "maturity": "2030-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b11",
+    "issuer": "Iss11",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 16666,
+    "price": 100,
+    "coupon": 0.08610000000000001,
+    "frequency": "monthly",
+    "maturity": "2031-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b12",
+    "issuer": "Iss12",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 10000,
+    "price": 100,
+    "coupon": 0.0872,
+    "frequency": "monthly",
+    "maturity": "2029-03-31",
+    "maxLots": 40
+   },
+   {
+    "id": "b13",
+    "issuer": "Iss13",
+    "kind": "corporate",
+    "rating": "CRISIL AA",
+    "agency": "CRISIL",
+    "lotFace": 13333,
+    "price": 100,
+    "coupon": 0.0883,
+    "frequency": "monthly",
+    "maturity": "2030-03-31",
+    "maxLots": 40
+   }
+  ],
+  "money": 3456789,
+  "holders": [
+   {
+    "id": "a",
+    "kind": "individual",
+    "slabRate": {
+     "default": 0.312
+    },
+    "bondGainRate": 0.13,
+    "money": 1728394.5
+   },
+   {
+    "id": "b",
+    "kind": "individual",
+    "slabRate": {
+     "default": 0.312
+    },
+    "bondGainRate": 0.13,
+    "money": 1728394.5
+   }
+  ]
+ },
+ "expected": {
+  "note": "Without the node limit (mip_max_nodes), the 10 lakh to 50 lakh band's whole-lot search stops on the 20-second time limit with its lots. With the node limit and the code at 511b629, that band stops 'Unknown' with all lots 0, the fallback repair cascades below the band's foot, and the picker keeps the 2 lakh to 10 lakh band instead.",
+  "band": {
+   "lo": 1000000,
+   "hi": 5000000
+  },
+  "valueAtLeast": 122819.56,
+  "spentAbout": 3453239,
+  "leftoverAtMost": 3550,
+  "proven": false,
+  "wrongResultSeen": {
+   "value": 42065.6,
+   "spent": 999960,
+   "band": {
+    "lo": 200000,
+    "hi": 1000000
+   },
+   "proven": true
+  }
+ }
+}
