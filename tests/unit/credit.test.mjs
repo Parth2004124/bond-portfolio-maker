@@ -16,6 +16,13 @@ test("rating bands drop the notch and any outlook", () => {
   // a credit-enhanced or structured rating keeps its suffix: it is not the plain rating
   assert.equal(credit.ratingBand("CRISIL AA(CE)"), "AA(CE)");
   assert.equal(credit.ratingBand("A+ (SO)"), "A(SO)");
+  // each agency's own way of writing a rating and its outlook
+  assert.equal(credit.ratingBand("CRISIL AA/Stable"), "AA");
+  assert.equal(credit.ratingBand("IND AA-/Negative"), "AA");
+  assert.equal(credit.ratingBand("[ICRA]AA+ (Stable)"), "AA");
+  assert.equal(credit.ratingBand("CARE A; Stable"), "A");
+  assert.equal(credit.ratingBand("CRISIL AA+(CE)/Stable"), "AA(CE)");
+  assert.equal(credit.ratingBand("ACUITE BBB+ | Positive"), "BBB");
 });
 
 test("agency names are normalised, so a variant spelling still finds the table", () => {
@@ -79,5 +86,19 @@ test("the largest issuer's default stops every bond of that issuer and recovers 
   // Lender Y holds 4L across two bonds, more than Lender X's single 3L bond
   assert.deepEqual(r, { issuer: "Lender Y", bonds: ["Bond B1", "Bond B2"], incomeLostPerYear: 37000, yearsWithoutIncome: 3, capitalStuck: 4e5, recovered: 120000, lost: 280000 });
   assert.equal(credit.largestIssuerDefault([{ name: "G-sec", issuer: "GoI", exposure: 1, yearlyIncome: 1, kind: "gsec" }], { recovery: 0.3, stopYears: 3 }), null);
-  assert.throws(() => credit.largestIssuerDefault([{ name: "B", issuer: "", exposure: 1, yearlyIncome: 1 }], { recovery: 0.3, stopYears: 3 }), /no issuer/);
+  assert.throws(() => credit.largestIssuerDefault([{ name: "B", issuer: "", exposure: 1, yearlyIncome: 1 }], { recovery: 0.3, stopYears: 3 }), /no issuer or ISIN/);
+});
+
+test("bonds are grouped by the ISIN's issuer code, or by a cleaned-up name without an ISIN", () => {
+  assert.equal(credit.issuerKey({ isin: "INE549K07JC1", issuer: "Muthoot Fincorp" }), "INE549K");
+  assert.equal(credit.issuerKey({ issuer: "Muthoot Fincorp Ltd." }), credit.issuerKey({ issuer: "MUTHOOT FINCORP LIMITED" }));
+  assert.equal(credit.issuerKey({ isin: "bad", issuer: "X Pvt Ltd" }), "name:x");
+  assert.equal(credit.issuerKey({}), null);
+  // same issuer code, names written differently: one issuer
+  const r = credit.largestIssuerDefault([
+    { name: "MF 2029", issuer: "Muthoot Fincorp", isin: "INE549K07JC1", exposure: 2e5, yearlyIncome: 18000 },
+    { name: "MF 2028", issuer: "Muthoot Fincorp Limited", isin: "INE549K07IZ5", exposure: 2e5, yearlyIncome: 17000 },
+    { name: "Other", issuer: "Lender X", isin: "INE123A07AB1", exposure: 3e5, yearlyIncome: 27000 },
+  ], { recovery: 0.3, stopYears: 3 });
+  assert.deepEqual([r.issuer, r.bonds, r.capitalStuck], ["Muthoot Fincorp", ["MF 2029", "MF 2028"], 4e5]);
 });
