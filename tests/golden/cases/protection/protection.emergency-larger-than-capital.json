@@ -1,0 +1,18 @@
+{
+  "id": "protection.emergency-larger-than-capital",
+  "module": "protection/emergency",
+  "inputs": {
+    "months": 6,
+    "monthlyExpenses": 50000,
+    "capital": 250000
+  },
+  "expected": {
+    "ok": false
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "3,00,000 needed, 2,50,000 held: refuse with a reason",
+  "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
+  "source": "blueprint, edge cases",
+  "status": "active"
+}

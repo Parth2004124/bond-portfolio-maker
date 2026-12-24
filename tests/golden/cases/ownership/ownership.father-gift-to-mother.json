@@ -1,0 +1,20 @@
+{
+  "id": "ownership.father-gift-to-mother",
+  "module": "ownership",
+  "inputs": {
+    "holder": "mother",
+    "source": {
+      "from": "father",
+      "how": "gift"
+    }
+  },
+  "expected": {
+    "taxedIn": "father"
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "Money given to a spouse is clubbed to the giver (s.99(1)(a)(ii)); R1-19",
+  "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
+  "source": "blueprint, R1-19",
+  "status": "active"
+}

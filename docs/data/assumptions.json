@@ -102,6 +102,177 @@
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       }
+    },
+    {
+      "id": "scss.rate",
+      "label": "SCSS interest rate for deposits opened October to December 2026",
+      "value": 0.082,
+      "unit": "a year, paid quarterly, fixed for the 5-year term",
+      "kind": "source",
+      "source": {
+        "title": "Small savings rates for Oct-Dec 2026 unchanged (Business Today, 30 Sep 2026), via research dossier Module 6; the Ministry of Finance notification itself was not read",
+        "url": "https://www.businesstoday.in/personal-finance/story/small-savings-scheme-interest-rates-unchanged-for-q3-fy27-check-ppf-scss-ssy-rates-558892-2026-09-30",
+        "checked": "2026-12-23"
+      },
+      "validTo": "2026-12-31",
+      "note": "After 31 Dec 2026 the plan keeps 8.20% marked assumed and provisional until the Jan-Mar 2027 rate is read"
+    },
+    {
+      "id": "scss.cap",
+      "label": "Most one person may hold in SCSS",
+      "value": 3000000,
+      "unit": "rupees per individual; a joint account counts against its first holder",
+      "kind": "source",
+      "source": {
+        "title": "SBI, Senior Citizens' Savings Scheme page, via research dossier Module 6",
+        "url": "https://sbi.bank.in/web/personal-banking/investments-deposits/govt-schemes/senior-citizens-savings-scheme",
+        "checked": "2026-12-23"
+      }
+    },
+    {
+      "id": "scss.term",
+      "label": "SCSS term and extension",
+      "value": {
+        "termYears": 5,
+        "blockYears": 3,
+        "blocksLimit": null
+      },
+      "unit": "years; extensions in 3-year blocks, any number",
+      "kind": "source",
+      "source": {
+        "title": "SCSS (Amendment) Scheme 2023, G.S.R. 829(E) of 7 Nov 2023, para 8, via research dossier Module 6 (any number of blocks: Business Standard, 20 Nov 2023)",
+        "url": "https://taxguru.in/finance/senior-citizens-savings-fourth-amendment-scheme-2023.html",
+        "checked": "2026-12-23"
+      }
+    },
+    {
+      "id": "scss.extension-rate",
+      "label": "Rate assumed for an SCSS extension",
+      "value": "today's SCSS rate",
+      "unit": "method",
+      "kind": "default",
+      "reason": "An extension earns the rate on the maturity date (G.S.R. 829(E) para 5(7)), which nobody knows today, so today's rate is used and shown as assumed",
+      "source": {
+        "title": "Family Investment Planner blueprint, required behaviour 5",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "scss.payment-dates",
+      "label": "SCSS interest dates",
+      "value": "every 3 months from the opening date",
+      "unit": "method",
+      "kind": "default",
+      "reason": "The scheme pays quarterly; its fixed calendar payment dates were not read, so quarters are counted from the opening date",
+      "source": {
+        "title": "Research dossier, Module 6",
+        "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU",
+        "checked": "2026-12-23"
+      }
+    },
+    {
+      "id": "dicgc.limit",
+      "label": "Deposit insurance per depositor per bank",
+      "value": 500000,
+      "unit": "rupees, principal and interest together",
+      "kind": "source",
+      "source": {
+        "title": "DICGC, A Guide to Deposit Insurance, via research dossier Module 7",
+        "url": "https://dicgc.org.in/node/120",
+        "checked": "2026-12-23"
+      }
+    },
+    {
+      "id": "fd.sbi-senior-5-10y",
+      "label": "SBI FD rate for seniors, 5 to 10 years",
+      "value": 0.0705,
+      "unit": "a year, compounded quarterly",
+      "kind": "source",
+      "source": {
+        "title": "SBI retail term deposit rates (public 6.05% + 0.50 senior + 0.50 We-care), via research dossier Module 7; unchanged in SBI's 15 Dec 2026 revision",
+        "url": "https://sbi.co.in/web/interest-rates/deposit-rates/retail-domestic-term-deposits",
+        "checked": "2026-12-23"
+      },
+      "validTo": "2027-03-31",
+      "note": "We-care can be withdrawn; review by 31 Mar 2027, fallback 6.55% (fd.sbi-senior-5-10y-without-wecare)"
+    },
+    {
+      "id": "fd.sbi-senior-5-10y-without-wecare",
+      "label": "SBI senior FD rate, 5 to 10 years, if We-care lapses",
+      "value": 0.0655,
+      "unit": "a year, compounded quarterly",
+      "kind": "source",
+      "source": {
+        "title": "SBI retail term deposit rates, via research dossier Module 7",
+        "url": "https://sbi.co.in/web/interest-rates/deposit-rates/retail-domestic-term-deposits",
+        "checked": "2026-12-23"
+      }
+    },
+    {
+      "id": "emergency.months",
+      "label": "Months of expenses in the emergency fund",
+      "value": 6,
+      "unit": "months",
+      "kind": "default",
+      "reason": "Parth's figure",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 1",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "ownership.gift-to-parent-not-clubbed",
+      "label": "Income from money Parth gives a parent is the parent's",
+      "value": true,
+      "unit": "yes or no",
+      "kind": "reading",
+      "caPoint": true,
+      "source": {
+        "title": "Income-tax Act 2025, s.92 and s.99, as quoted in the blueprint (Whose name)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "ownership.huf-own-money",
+      "label": "A member's own money put into an HUF saves no tax: its income stays the member's",
+      "value": true,
+      "unit": "yes or no",
+      "kind": "reading",
+      "caPoint": true,
+      "source": {
+        "title": "Income-tax Act 2025, s.99(3), as quoted in the blueprint (The HUF)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "ownership.will-to-huf",
+      "label": "Money left to Parth's own HUF by a parent's will is the HUF's, tax-free and not clubbed",
+      "value": true,
+      "unit": "yes or no",
+      "kind": "reading",
+      "caPoint": true,
+      "source": {
+        "title": "Blueprint, Two routes to the goal",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "ownership.huf-forms-on-marriage",
+      "label": "Parth's own HUF begins only when he marries",
+      "value": true,
+      "unit": "yes or no",
+      "kind": "reading",
+      "caPoint": true,
+      "source": {
+        "title": "Surjit Lal Chhabda v. CIT (SC, 1975) and C. Krishna Prasad v. CIT (SC, 1974), as quoted in the blueprint",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
     }
   ]
 }

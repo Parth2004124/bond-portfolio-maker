@@ -5,3 +5,7 @@ export * as tax from "./tax/index.mjs";
 export * as dates from "./core/dates.mjs";
 export * as bond from "./instruments/bond.mjs";
 export * as credit from "./credit.mjs";
+export * as scss from "./instruments/scss.mjs";
+export * as fd from "./instruments/fd.mjs";
+export * as protection from "./protection.mjs";
+export * as ownership from "./ownership.mjs";

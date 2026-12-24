@@ -1,0 +1,33 @@
+{
+  "id": "scss.death-separate-accounts",
+  "module": "instruments/scss",
+  "inputs": {
+    "deposit": 3000000,
+    "rate": 0.082,
+    "start": "2026-12-24",
+    "closeOn": "2028-02-08",
+    "years": 3,
+    "death": {
+      "joint": false,
+      "spouseSoleNominee": true,
+      "spouseEligible": true,
+      "spouseHasOwnAccount": true
+    }
+  },
+  "expected": {
+    "outcome": "closed",
+    "interestByYear": [
+      0,
+      246000,
+      31002.74,
+      0
+    ],
+    "principalYear": 2
+  },
+  "tolerance": 0.01,
+  "rounded": false,
+  "working": "Both parents hold their own accounts, so the deceased's closes (para 7(3)). Year 1: four quarters of 61,500. Year 2: 46 days from 24 Dec 2027 to 8 Feb 2028 at 8.2%: 30,00,000 x 0.082 x 46 / 365 = 31,002.74, and the 30 lakh repaid. Scheme interest is counted to the date of death",
+  "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
+  "source": "blueprint, rounds 3 and 4 (SCSS on a parent's death); dossier Module 6",
+  "status": "active"
+}

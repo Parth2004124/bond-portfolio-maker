@@ -1,0 +1,21 @@
+{
+  "id": "ownership.will-to-huf",
+  "module": "ownership",
+  "inputs": {
+    "holder": "huf",
+    "source": {
+      "from": "father",
+      "how": "will"
+    }
+  },
+  "expected": {
+    "taxedIn": "huf",
+    "giftTaxable": false
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "A will naming the HUF: exempt on receipt (s.92(3)(c)); a reading that it isn't clubbed",
+  "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
+  "source": "blueprint, Two routes to the goal",
+  "status": "active"
+}

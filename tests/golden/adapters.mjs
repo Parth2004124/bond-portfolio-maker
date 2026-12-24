@@ -2,7 +2,7 @@
 // plan step that builds it; until then its cases show as "todo" in the test report.
 // Each adapter takes the case's inputs and returns an object with the same keys as the case's expected value.
 import { readFileSync } from "node:fs";
-import { tax, bond, credit } from "../../docs/engine/index.mjs";
+import { tax, bond, credit, scss, fd, protection, ownership } from "../../docs/engine/index.mjs";
 
 const rulesFile = (/** @type {string} */ year) =>
   tax.validateRules(JSON.parse(readFileSync(new URL(`../../docs/data/tax/${year}.json`, import.meta.url), "utf8")));
@@ -27,7 +27,25 @@ export const adapters = {
     const y = bond.byPlanYear(f, settle, 40);
     return { totalInterest: y.interest.reduce((a, b) => a + b, 0), principalYear: y.principal.findIndex((p) => p > 0) };
   },
+  "instruments/fd": (i) => ({ principal: fd.insuredPrincipal(i) }),
+  "instruments/scss": (i) => {
+    const flows = scss.scssFlows({ deposit: i.deposit, rate: i.rate, open: i.start, termYears: 5, blockYears: 3, extensions: i.extensions, closeOn: i.closeOn });
+    const y = bond.byPlanYear(flows, i.start, i.years ?? 6);
+    const yrs = y.interest.slice(1, 6), same = yrs.every((v) => Math.abs(v - yrs[0]) < 1e-6);
+    return { yearlyInterest: same ? yrs[0] : NaN, interestAfterTerm: y.interest[6] ?? 0, interestByYear: y.interest, principalYear: y.principal.findIndex((p) => p > 0),
+      ...(i.death ? { outcome: scss.onDeath(i.death).outcome } : {}) };
+  },
+  "protection/term": (i) => ({ presentValue: protection.coverByNeeds({ yearlySupport: i.yearlySupport, years: i.years, growth: i.growth, discount: i.discount }).presentValue }),
+  "protection/emergency": (i) => protection.emergencyFund(i),
+  "ownership": (i) => ownership.attribute(i, FAMILY),
 };
+
+/** A family for the ownership cases: Parth, his parents, his wife, a minor child and Parth's future HUF. */
+const FAMILY = [
+  { id: "father", kind: "individual", spouseOf: "mother" }, { id: "mother", kind: "individual", spouseOf: "father" },
+  { id: "parth", kind: "individual", parents: ["father", "mother"], spouseOf: "wife" }, { id: "wife", kind: "individual", spouseOf: "parth" },
+  { id: "child", kind: "individual", parents: ["parth", "wife"], minor: true }, { id: "huf", kind: "huf", members: ["parth", "wife", "child"] },
+];
 
 /** Which step of the application plan builds each module ("step n", with its GitHub pull request once open). */
 export const plannedIn = {
@@ -36,6 +54,9 @@ export const plannedIn = {
   "tax/age": "step 2, tax library (pull request #3)",
   "instruments/bond": "step 3, dates and bond cash flows (pull request #4)",
   "instruments/scss": "step 4, SCSS, FDs, cash and ownership",
+  "instruments/fd": "step 4, SCSS, FDs, cash and ownership",
+  "protection/emergency": "step 4, SCSS, FDs, cash and ownership",
+  "ownership": "step 4, SCSS, FDs, cash and ownership",
   "protection/term": "step 4, SCSS, FDs, cash and ownership",
   "plan/solve": "step 5, projection and solvers",
   "plan/income": "step 5, projection and solvers",

@@ -1,0 +1,20 @@
+{
+  "id": "fd.dicgc-cap-cumulative-5y",
+  "module": "instruments/fd",
+  "inputs": {
+    "what": "insuredPrincipal",
+    "limit": 500000,
+    "rate": 0.0705,
+    "years": 5,
+    "kind": "cumulative"
+  },
+  "expected": {
+    "principal": 352545
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "5,00,000 / (1 + 0.0705/4)^20 = 5,00,000 / 1.41826 = 3,52,545 (blueprint: about 3,52,500)",
+  "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
+  "source": "blueprint, module 3",
+  "status": "active"
+}
