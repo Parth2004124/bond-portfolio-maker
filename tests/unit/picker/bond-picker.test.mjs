@@ -46,11 +46,11 @@ test("required behaviour 2: equal yields rank alike for a 0% holder; for a 31.2%
   assert.ok(picker.lotValue(disc, thirty, base()) / picker.lotCost(disc) > picker.lotValue(par, thirty, base()) / picker.lotCost(par));
 });
 
-test("accrued interest is paid on top of the price and set off against the first coupon (a reading)", () => {
+test("accrued interest is paid on top of the price, and the first coupon is taxed in full (the costlier reading)", () => {
   const b = corp("ACC", "Acc Co", 0.12, "2027-12-24", { frequency: "annual", lotFace: 100, accrued: 3 });
   assert.equal(picker.lotCost(b), 103);
   const f = picker.netFlows(b, holder("t", 0.3), "2026-12-24");
-  near(f[0].amount, 12 + 100 - (12 - 3) * 0.3);
+  near(f[0].amount, 12 + 100 - 12 * 0.3);
   const tb = { id: "TB", issuer: "Government of India", kind: /** @type {const} */ ("tbill"), lotFace: 100, price: 98, coupon: null, frequency: /** @type {const} */ ("maturity"), maturity: "2027-06-24" };
   near(picker.netFlows(tb, holder("t", 0.3), "2026-12-24")[0].amount, 100 - 2 * 0.3);   // a T-bill's discount at slab
   const prem = corp("PREM", "Prem Co", 0.12, "2028-12-24", { frequency: "annual", lotFace: 100, price: 104 });

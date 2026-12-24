@@ -464,16 +464,17 @@
     },
     {
       "id": "picker.accrued-setoff",
-      "label": "Accrued interest paid on purchase is set off against the first coupon for tax",
-      "value": true,
-      "unit": "yes or no",
+      "label": "Accrued interest paid on purchase, for tax",
+      "value": "not set off: each coupon is taxed in full, in the picker and the projection",
+      "unit": "method",
       "kind": "reading",
       "caPoint": true,
       "source": {
         "title": "Application plan, step 6 (bond picker)",
         "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
         "checked": "2026-12-24"
-      }
+      },
+      "note": "The costlier reading until a CA confirms whether the accrued interest bought can be set off against the first coupon (fault-finder note on PR #8)"
     },
     {
       "id": "picker.tbill-discount",
@@ -725,6 +726,32 @@
       "reason": "The blueprint's table at 5% to 9%",
       "source": {
         "title": "Family Investment Planner blueprint, module 4",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.capital-loop",
+      "label": "How the capital and the bond choice are solved together",
+      "value": "from the flat-yield capital at the first guess, halved until a plan built at it fails; each round builds the plan with a fresh pick and its own reserve, finds the least scale of that plan that works, and rebuilds at the new capital, until the capital moves by less than Rs 1 (at most 50 rounds); the answer is checked as built, with whole lots, and raised until it works",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Required behaviour 1: the bond choice and the capital settle together and the starting guess doesn't change the answer; starting below the answer keeps the rounds from stopping at a plan that works but isn't the least",
+      "source": {
+        "title": "Family Investment Planner blueprint, required behaviour 1 and 3",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.reserve",
+      "label": "Cash reserve held before SCSS and bonds",
+      "value": "the least cash that keeps every month's cash at zero or more with the plan's holdings, raised round by round until no month runs short",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Required behaviour 3: an explicit reserve covers the months before the holdings pay, and is shown as a line in the portfolio",
+      "source": {
+        "title": "Family Investment Planner blueprint, required behaviour 1 and 3",
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       }

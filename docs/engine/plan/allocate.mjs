@@ -30,6 +30,8 @@ import { emergencyFund } from "../protection.mjs";
  * @property {number} [scssCap]          (registry scss.cap)
  * @property {boolean} [useEquity]       default true
  * @property {number} [equityShare]      a fixed share of the invested money in equity, in place of the k-year rule
+ * @property {number} [reserve]          cash held in the safe part before SCSS and bonds, to pay the income until
+ *   they pay (required behaviour 3); the capital solver sets it
  */
 
 /** @param {AllocationHolder} h @param {string} start */
@@ -72,16 +74,19 @@ export function allocate(x) {
     safe = Math.min(invested, safeNeed); equity = invested - safe;
     if (invested < safeNeed - 0.005) warnings.push(`The money doesn't cover ${k} years of income in the safe part, so none goes to equity`);
   }
-  /** @type {Record<string, { money: number, safe: number, scss: number, rest: number, equity: number, scssNote?: string }>} */
+  // the reserve is cash inside the safe part; if it is larger than the safe part it comes out of equity
+  const reserve = Math.min(invested, Math.max(0, x.reserve ?? 0));
+  if (reserve > safe) { equity = Math.max(0, equity - (reserve - safe)); safe = reserve; }
+  /** @type {Record<string, { money: number, safe: number, cash: number, scss: number, rest: number, equity: number, scssNote?: string }>} */
   const perHolder = {};
   x.holders.forEach((h, i) => {
-    const mySafe = safe * shares[i], open = x.useScss === false ? { ok: false, why: "SCSS turned off" } : scssOpen(h, x.start);
-    const scss = open.ok ? Math.min(cap, mySafe) : 0;
+    const mySafe = safe * shares[i], cash = reserve * shares[i], open = x.useScss === false ? { ok: false, why: "SCSS turned off" } : scssOpen(h, x.start);
+    const scss = open.ok ? Math.min(cap, mySafe - cash) : 0;
     if (open.ok && "assumed" in open) warnings.push(`${h.id}: taken as 60 or over from the age band; enter a date of birth to check SCSS`);
-    perHolder[h.id] = { money: invested * shares[i], safe: mySafe, scss, rest: mySafe - scss, equity: equity * shares[i], ...(open.ok ? {} : { scssNote: open.why }) };
+    perHolder[h.id] = { money: invested * shares[i], safe: mySafe, cash, scss, rest: mySafe - cash - scss, equity: equity * shares[i], ...(open.ok ? {} : { scssNote: open.why }) };
   });
   const sum = (/** @type {"scss" | "rest"} */ f) => Object.values(perHolder).reduce((a, p) => a + p[f], 0);
-  return { ok: true, emergencyFund: ef.amount, invested, safeNeed, safe, scss: sum("scss"), bondsAndFds: sum("rest"), equity,
+  return { ok: true, emergencyFund: ef.amount, invested, safeNeed, safe, reserve, scss: sum("scss"), bondsAndFds: sum("rest"), equity,
     // the base of the unrated and state-loan caps in the family model: the whole safe part (blueprint rev 242)
     capBase: safe, perHolder, warnings, uses };
 }

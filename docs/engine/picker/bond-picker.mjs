@@ -12,9 +12,13 @@
 // fixed base, the safe money (blueprint rev 242), which the caller passes in. Central government paper: no limit and no credit loss. From Rs 50 lakh of
 // corporate money, whole lots are taken from the linear programme by rounding down and a repair step
 // that re-checks every limit (picker.lp-switch).
+// Bank FDs (kind "fd", interest paid out each quarter) are options beside the bonds: no corporate limit and
+// no credit loss, but each holder's money at one bank is held within deposit insurance (DICGC), principal
+// plus one quarter's interest, at the lowest insured principal of that bank's offers (registry dicgc.limit).
 import { cashFlows } from "../instruments/bond.mjs";
 import { daysBetween, heldMoreThan12Months, taxYearOf } from "../core/dates.mjs";
 import { expectedLoss, issuerKey as creditIssuerKey, ratingBand } from "../credit.mjs";
+import { insuredPrincipal } from "../instruments/fd.mjs";
 
 /**
  * @typedef {object} Offer
@@ -22,7 +26,7 @@ import { expectedLoss, issuerKey as creditIssuerKey, ratingBand } from "../credi
  * @property {string} [name]
  * @property {string} issuer
  * @property {string} [isin]
- * @property {"corporate" | "gsec" | "sdl" | "tbill"} kind
+ * @property {"corporate" | "gsec" | "sdl" | "tbill" | "fd"} kind  an "fd" is a bank FD paying interest each quarter; issuer is the bank
  * @property {string} [state]          for a state loan, the state
  * @property {string} [rating]
  * @property {string} [agency]
@@ -47,6 +51,7 @@ import { expectedLoss, issuerKey as creditIssuerKey, ratingBand } from "../credi
  * @property {{ perIssuer: number, total: number }} unverified
  * @property {number} sdlPerState
  * @property {number} lpFrom          corporate money from which the LP with repair is used
+ * @property {number} [dicgc]          deposit insurance per depositor per bank, needed when any offer is an FD
  *
  * @typedef {object} PickerInput
  * @property {Offer[]} offers
@@ -66,6 +71,23 @@ import { expectedLoss, issuerKey as creditIssuerKey, ratingBand } from "../credi
  *   and FDs), fixed by the caller and not moved by the solver's corporate choice; default: the bond money
  */
 
+/**
+ * Each holder's FD room at each bank: the lowest insured principal of that bank's FD offers.
+ * @param {Array<{ o: Offer, h: PickerHolder }>} cols @param {PickerInput} x
+ * @returns {Array<{ holder: string, bank: string, room: number, in: (c: { o: Offer, h: PickerHolder }) => boolean }>}
+ */
+export function fdRooms(cols, x) {
+  /** @type {Map<string, { holder: string, bank: string, room: number, in: (c: { o: Offer, h: PickerHolder }) => boolean }>} */
+  const out = new Map();
+  for (const c of cols.filter((d) => d.o.kind === "fd")) {
+    const key = `${c.h.id}|${c.o.issuer}`, years = daysBetween(x.settle, c.o.maturity) / 365;
+    const room = insuredPrincipal({ limit: /** @type {number} */ (x.limits.dicgc), rate: /** @type {number} */ (c.o.coupon), years, kind: "payout" });
+    const was = out.get(key);
+    if (!was || room < was.room) out.set(key, { holder: c.h.id, bank: c.o.issuer, room, in: (d) => d.o.kind === "fd" && d.h.id === c.h.id && d.o.issuer === c.o.issuer });
+  }
+  return [...out.values()];
+}
+
 /** One key per issuer (ISIN prefix, else the cleaned name). @param {Offer} o */
 const issuerKey = (o) => creditIssuerKey(o) ?? o.issuer;
 const BAND_ORDER = ["AAA", "AA", "A", "BBB", "BB", "B", "C", "D"];
@@ -79,7 +101,8 @@ export function veto(o, h, x) {
   if (!(o.lotFace > 0 && o.price > 0)) return "no price or lot size";
   if (o.maturity <= x.settle) return "already matured";
   if (o.maturity > x.horizon) return "matures after the last date the plan needs the money";
-  if (h.kind === "huf" && o.kind !== "corporate") return "an HUF can't buy government securities through RBI Retail Direct";
+  if (h.kind === "huf" && o.kind !== "corporate" && o.kind !== "fd") return "an HUF can't buy government securities through RBI Retail Direct";
+  if (o.kind === "fd" && !((x.limits.dicgc ?? 0) > 0)) return "no deposit insurance limit given for FDs";
   if (o.kind === "corporate") {
     const band = ratingBand(o.rating);
     if (x.minRating && band && BAND_ORDER.indexOf(band) > BAND_ORDER.indexOf(x.minRating)) return `rated below ${x.minRating}`;
@@ -97,8 +120,9 @@ function unverified(o, x) {
 export const lotCost = (o) => (o.lotFace * (o.price + (o.accrued ?? 0))) / 100;
 
 /**
- * One lot's flows after this holder's tax: interest at their slab rate in its tax year (the accrued interest
- * bought is set off against the first coupon, a reading); a gain at maturity on a bond bought below face,
+ * One lot's flows after this holder's tax: interest at their slab rate in its tax year, each coupon in full
+ * with no set-off of the accrued interest bought (the costlier reading until a CA confirms; registry
+ * picker.accrued-setoff); a gain at maturity on a bond bought below face,
  * held more than 12 months, at the long-term bond rate or slab, whichever costs more (a reading), and at slab
  * otherwise; a T-bill's discount at slab (a reading); a loss on a bond bought above face is not set against
  * interest.
@@ -107,13 +131,10 @@ export const lotCost = (o) => (o.lotFace * (o.price + (o.accrued ?? 0))) / 100;
 export function netFlows(o, h, settle) {
   const flows = o.kind === "tbill" ? [{ date: o.maturity, interest: 0, principal: o.lotFace }]
     : cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, settle);
-  let accrued = (o.lotFace * (o.accrued ?? 0)) / 100;
   const gain = o.lotFace - (o.lotFace * o.price) / 100;
   return flows.map((f) => {
     const tau = rateIn(h, taxYearOf(f.date));
-    const offset = Math.min(accrued, f.interest);
-    accrued -= offset;
-    let tax = (f.interest - offset) * tau;
+    let tax = f.interest * tau;
     // a gain held to maturity: as a long-term bond gain or at slab, whichever costs the holder more, until a
     // CA confirms (blueprint rev 242; registry picker.discount-gain)
     if (f.principal > 0 && gain > 0) tax += gain * (o.kind !== "tbill" && heldMoreThan12Months(settle, f.date) ? Math.max(h.bondGainRate, tau) : tau);
@@ -137,6 +158,7 @@ export function lotValue(o, h, x) {
  * @param {Offer} o @param {Pick<PickerInput, "settle" | "creditTables" | "recovery" | "unverifiedHaircut">} x
  */
 export function lotLoss(o, x) {
+  if (o.kind === "fd") return 0;   // held within deposit insurance by the fd_ rows
   const cost = lotCost(o), years = daysBetween(x.settle, o.maturity) / 365;
   const el = expectedLoss({ kind: o.kind, rating: o.rating, agency: o.agency, exposure: cost, years }, x.creditTables, x.recovery);
   return el.unverified ? cost * /** @type {number} */ (x.unverifiedHaircut ?? 0) : /** @type {number} */ (el.loss);
@@ -182,6 +204,7 @@ function model(cols, x, band, integer) {
     L.push(` unv_all: ${sum((c) => c.unv)} <= ${num(x.limits.unverified.total * (x.capBase ?? x.money) * U)}`);
     for (const k of new Set(unv.map((c) => issuerKey(c.o)))) L.push(` unv_${safe(k)}: ${sum((c) => c.unv && issuerKey(c.o) === k)} <= ${num(x.limits.unverified.perIssuer * (x.capBase ?? x.money) * U)}`);
   }
+  for (const r of fdRooms(cols, x)) L.push(` fd_${safe(r.holder)}_${safe(r.bank)}: ${sum(r.in)} <= ${num(r.room * U)}`);
   for (const st of new Set(cols.filter((c) => c.o.kind === "sdl").map((c) => c.o.state ?? "?"))) L.push(` sdl_${safe(st)}: ${sum((c) => c.o.kind === "sdl" && (c.o.state ?? "?") === st)} <= ${num(x.limits.sdlPerState * (x.capBase ?? x.money) * U)}`);
   L.push("Bounds");
   cols.forEach((c, j) => L.push(` 0 <= x${j} <= ${Math.floor(Math.min(c.o.maxLots ?? Infinity, x.money / c.cost))}`));
@@ -221,6 +244,7 @@ export function limitBroken(cols, lots, x, band) {
     const k = issuerKey(c.o);
     if (total((d) => d.unv && issuerKey(d.o) === k) > x.limits.unverified.perIssuer * (x.capBase ?? x.money) + tol) return { limit: `unverified issuer (${c.o.issuer})`, cut: (d) => d.unv && issuerKey(d.o) === k };
   }
+  for (const r of fdRooms(cols, x)) if (total(r.in) > r.room + tol) return { limit: `deposit insurance (${r.holder} at ${r.bank})`, cut: r.in };
   for (const c of cols.filter((d) => d.o.kind === "sdl")) {
     if (total((d) => d.o.kind === "sdl" && d.o.state === c.o.state) > x.limits.sdlPerState * (x.capBase ?? x.money) + tol) return { limit: `one state (${c.o.state})`, cut: (d) => d.o.kind === "sdl" && d.o.state === c.o.state };
   }
@@ -338,7 +362,7 @@ export function pickBonds(x, highs) {
   const leftoverLine = leftover > 0.005 ? { amount: leftover, to: "FD or cash",
     reason: !cols.length ? "no bond passed the checks" : leftover < smallest ? "less than the smallest lot of any bond that passed the checks" : "the limits per bond, per issuer and per band leave it over" } : null;
   return { holdings, spent, leftover, leftoverLine, value: best?.value ?? 0, band: best?.band ?? null, proven: best?.proven ?? true, excluded,
-    uses: ["picker.limits", "credit.unverified-limits", "picker.sdl-per-state", "picker.lp-switch", "credit.recovery"] };
+    uses: ["picker.limits", "credit.unverified-limits", "picker.sdl-per-state", "picker.lp-switch", "credit.recovery", ...(cols.some((c) => c.o.kind === "fd") ? ["dicgc.limit"] : [])] };
 }
 
 /**

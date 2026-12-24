@@ -33,8 +33,8 @@ export function otherTotal(x, h) {
  */
 
 /**
- * The income a pick gives each holder in each tax year, by tax category: coupons (less accrued interest
- * bought) and a T-bill's discount at slab, a gain below face held more than 12 months as a long-term bond
+ * The income a pick gives each holder in each tax year, by tax category: coupons in full (no set-off of
+ * accrued interest bought, the costlier reading) and a T-bill's discount at slab, a gain below face held more than 12 months as a long-term bond
  * gain, a shorter one at slab.
  * @param {FamilyInput} x @param {Array<{ id: string, holder: string, lots: number }>} holdings
  */
@@ -49,11 +49,8 @@ export function incomeByYear(x, holdings) {
     };
     const gain = o.lotFace - (o.lotFace * o.price) / 100;
     if (o.kind === "tbill") { add(o.maturity, "slabOther", gain); continue; }
-    let accrued = (o.lotFace * (o.accrued ?? 0)) / 100;
     for (const f of cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, x.settle)) {
-      const off = Math.min(accrued, f.interest);
-      accrued -= off;
-      add(f.date, "slabOther", f.interest - off);
+      add(f.date, "slabOther", f.interest);
       if (f.principal > 0 && gain > 0) add(f.date, heldMoreThan12Months(x.settle, f.date) ? "bondLong" : "slabOther", gain);
     }
   }
