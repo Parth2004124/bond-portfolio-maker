@@ -1,0 +1,22 @@
+{
+  "id": "ownership.friend-gift-on-marriage",
+  "module": "ownership",
+  "inputs": {
+    "holder": "parth",
+    "source": {
+      "from": "friend",
+      "how": "gift",
+      "onMarriage": true
+    }
+  },
+  "expected": {
+    "taxedIn": "parth",
+    "giftTaxable": false
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "A gift received on the occasion of the receiver's marriage isn't taxed, whoever gives it (s.92(3)(b))",
+  "workedBy": "hand, by the app builder from the fault-finder's reading of s.92 (24 Dec 2026); for the fault-finder to re-work",
+  "source": "fault-finder S5-03",
+  "status": "active"
+}

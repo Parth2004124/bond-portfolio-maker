@@ -1,0 +1,20 @@
+{
+  "id": "fd.dicgc-cap-payout",
+  "module": "instruments/fd",
+  "inputs": {
+    "what": "insuredPrincipal",
+    "limit": 500000,
+    "rate": 0.0705,
+    "years": 5,
+    "kind": "payout"
+  },
+  "expected": {
+    "principal": 491340
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "P + P x 0.0705/4 = 5,00,000, so P = 5,00,000 / 1.017625 = 4,91,340",
+  "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
+  "source": "blueprint, module 3",
+  "status": "active"
+}

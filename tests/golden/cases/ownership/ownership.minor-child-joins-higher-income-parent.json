@@ -1,0 +1,24 @@
+{
+  "id": "ownership.minor-child-joins-higher-income-parent",
+  "module": "ownership",
+  "inputs": {
+    "holder": "child",
+    "source": {
+      "from": "father",
+      "how": "gift"
+    },
+    "otherIncome": {
+      "parth": 1500000,
+      "wife": 600000
+    }
+  },
+  "expected": {
+    "taxedIn": "parth"
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "A minor's income joins the parent with the higher income (s.99(1)(c), s.99(5)(b))",
+  "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
+  "source": "blueprint, module 6a",
+  "status": "active"
+}

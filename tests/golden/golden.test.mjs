@@ -44,6 +44,9 @@ function check(where, got, want, tol) {
   } else if (want && typeof want === "object" && "min" in want && "max" in want) {
     const w = /** @type {{min:number,max:number}} */ (want);
     assert.ok(typeof got === "number" && got >= w.min && got <= w.max, `${where}: got ${got}, want between ${w.min} and ${w.max}`);
+  } else if (Array.isArray(want)) {
+    assert.ok(Array.isArray(got) && got.length === want.length, `${where}: expected a list of ${want.length}, got ${JSON.stringify(got)}`);
+    want.forEach((w, i) => check(`${where}[${i}]`, /** @type {unknown[]} */ (got)[i], w, tol));
   } else {
     assert.deepEqual(got, want, where);
   }

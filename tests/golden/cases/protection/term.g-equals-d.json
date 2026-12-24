@@ -15,5 +15,5 @@
   "working": "A x n / (1 + d) = 3,00,000 x 20 / 1.07",
   "workedBy": "hand, by the app builder from the blueprint's formula; for the fault-finder to re-work",
   "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
-  "status": "waiting"
+  "status": "active"
 }

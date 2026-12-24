@@ -1,0 +1,21 @@
+{
+  "id": "ownership.parth-gift-to-mother",
+  "module": "ownership",
+  "inputs": {
+    "holder": "mother",
+    "source": {
+      "from": "parth",
+      "how": "gift"
+    }
+  },
+  "expected": {
+    "taxedIn": "mother",
+    "giftTaxable": false
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "Gift from a son is from a relative (s.92(3)(a)); no clubbing clause covers parents (s.99(1))",
+  "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
+  "source": "blueprint, Gifts and clubbing",
+  "status": "active"
+}

@@ -1,0 +1,21 @@
+{
+  "id": "ownership.parents-gift-to-sons-wife",
+  "module": "ownership",
+  "inputs": {
+    "holder": "wife",
+    "source": {
+      "from": "father",
+      "how": "gift"
+    }
+  },
+  "expected": {
+    "taxedIn": "father",
+    "giftTaxable": false
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "Money a parent gives their son's wife is clubbed to that parent (s.99(1)(b) and (d)); and the gift itself isn't taxed: the father is her spouse's lineal ascendant, a relative (s.92(5)(g)(i)), fault-finder S5-03",
+  "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
+  "source": "blueprint, module 6a",
+  "status": "active"
+}

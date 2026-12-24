@@ -1,0 +1,19 @@
+{
+  "id": "protection.emergency-6-months",
+  "module": "protection/emergency",
+  "inputs": {
+    "months": 6,
+    "monthlyExpenses": 50000,
+    "capital": 1000000
+  },
+  "expected": {
+    "amount": 300000,
+    "left": 700000
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "6 x 50,000",
+  "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
+  "source": "blueprint, module 1",
+  "status": "active"
+}
