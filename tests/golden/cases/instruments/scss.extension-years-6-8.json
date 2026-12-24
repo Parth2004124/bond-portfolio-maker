@@ -13,22 +13,22 @@
   "expected": {
     "interestByYear": [
       0,
+      189891.78,
       246000,
       246000,
       246000,
       246000,
       246000,
       246000,
-      246000,
-      246000,
+      302613.7,
       0
     ],
     "principalYear": 8
   },
   "tolerance": 0.01,
   "rounded": false,
-  "working": "One 3-year extension at the assumed 8.2%: 61,500 a quarter for 8 years, principal back at the end of year 8, nothing in year 9",
+  "working": "One 3-year extension at the assumed 8.2% from 24 Dec 2031. Calendar quarters as in scss.30L-5y: 1,89,891.78 in year 1, 2,46,000 in years 2 to 7 (the quarter across 24 Dec 2031 is a whole quarter at one rate, 61,500), year 8: 2,46,000 plus 1 Oct to 24 Dec 2034, 84 days, 56,613.70 = 3,02,613.70, with the deposit on 24 Dec 2034. Nothing in year 9",
   "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
-  "source": "blueprint, required behaviour 5",
+  "source": "blueprint, required behaviour 5; timing per fault-finder S5-01",
   "status": "active"
 }

@@ -161,14 +161,54 @@
     {
       "id": "scss.payment-dates",
       "label": "SCSS interest dates",
-      "value": "every 3 months from the opening date",
+      "value": "interest from the deposit date to 31 Mar, 30 Jun, 30 Sep and 31 Dec, paid on the first working day of April, July, October and January",
       "unit": "method",
-      "kind": "default",
-      "reason": "The scheme pays quarterly; its fixed calendar payment dates were not read, so quarters are counted from the opening date",
+      "kind": "source",
       "source": {
-        "title": "Research dossier, Module 6",
-        "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU",
-        "checked": "2026-12-23"
+        "title": "Senior Citizens' Savings Scheme, 2019, para 5(2), as read by the fault-finder at the notification (24 Dec 2026)",
+        "url": "https://thc.nic.in",
+        "checked": "2026-12-24"
+      },
+      "note": "First working day: Saturdays and Sundays move to the Monday; bank and post-office holidays are not modelled. At maturity the last part quarter is paid with the deposit"
+    },
+    {
+      "id": "scss.broken-period",
+      "label": "Interest for a part quarter of SCSS",
+      "value": "rate x days / 365; a whole calendar quarter earns a quarter of the yearly rate",
+      "unit": "method",
+      "kind": "reading",
+      "caPoint": true,
+      "source": {
+        "title": "Application plan, from SCSS 2019 para 5(2) (the scheme gives the quarters, not the day count)",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      },
+      "note": "Affects the first payment, the last, and a quarter split by an extension's new rate; the difference is a few rupees per lakh"
+    },
+    {
+      "id": "scss.savings-rate",
+      "label": "Post Office Savings Account rate, paid on an SCSS deposit from the holder's death until repayment",
+      "value": 0.04,
+      "unit": "a year",
+      "kind": "source",
+      "source": {
+        "title": "Small savings rates for Oct-Dec 2026 (Business Today, 30 Sep 2026): Post Office Savings Account 4%; that the rate applies after death: SCSS 2019 para 7(2), per the fault-finder",
+        "url": "https://www.businesstoday.in/personal-finance/story/small-savings-scheme-interest-rates-unchanged-for-q3-fy27-check-ppf-scss-ssy-rates-558892-2026-09-30",
+        "checked": "2026-12-24"
+      },
+      "validTo": "2026-12-31"
+    },
+    {
+      "id": "scss.claim-days",
+      "label": "Days from an SCSS holder's death until the nominee is repaid",
+      "value": 180,
+      "unit": "days",
+      "kind": "default",
+      "reason": "The scheme sets no time for the claim; 180 days keeps the plan from counting on the money soon after a death. Change it if the post office or bank gives a time",
+      "source": {
+        "title": "Application plan, after fault-finder point S5-02",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
       }
     },
     {
@@ -181,7 +221,8 @@
         "title": "DICGC, A Guide to Deposit Insurance, via research dossier Module 7",
         "url": "https://dicgc.org.in/node/120",
         "checked": "2026-12-23"
-      }
+      },
+      "note": "Per depositor per bank across every deposit there, savings and current accounts included, and merged banks count as one. The planner doesn't read your existing holdings, so savings or other FDs at the same bank reduce the room it shows"
     },
     {
       "id": "fd.sbi-senior-5-10y",
@@ -223,8 +264,8 @@
       }
     },
     {
-      "id": "ownership.gift-to-parent-not-clubbed",
-      "label": "Income from money Parth gives a parent is the parent's",
+      "id": "ownership.no-clubbing-clause",
+      "label": "Income from money given to someone the clubbing rules don't name (a parent, a brother or sister, an adult child, anyone else) is the receiver's",
       "value": true,
       "unit": "yes or no",
       "kind": "reading",
@@ -233,7 +274,43 @@
         "title": "Income-tax Act 2025, s.92 and s.99, as quoted in the blueprint (Whose name)",
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
-      }
+      },
+      "note": "s.99(1) clubs only a spouse, a son's wife and minor children; each result names the relationship it found"
+    },
+    {
+      "id": "ownership.relatives",
+      "label": "Who counts as a relative for gifts to an individual",
+      "value": [
+        "spouse",
+        "brother or sister",
+        "spouse's brother or sister",
+        "parent's brother or sister",
+        "lineal ascendant or descendant",
+        "spouse's lineal ascendant or descendant",
+        "spouse of any of these but the first"
+      ],
+      "unit": "list",
+      "kind": "source",
+      "source": {
+        "title": "Income-tax Act 2025, s.92(5)(g)(i), as read by the fault-finder (24 Dec 2026); the same list as the old Act's s.56(2)(x), Explanation (e)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      },
+      "note": "For an HUF only its members are relatives (s.92(5)(g)(ii)). Gifts received on the occasion of the receiver's own marriage are not taxed whoever gives them (s.92(3)(b))"
+    },
+    {
+      "id": "ownership.income-on-clubbed-income",
+      "label": "Income earned on clubbed income is not clubbed again: it is the holder's own",
+      "value": true,
+      "unit": "yes or no",
+      "kind": "reading",
+      "caPoint": true,
+      "source": {
+        "title": "Income-tax Act 2025, s.92 and s.99, as quoted in the blueprint (Whose name)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      },
+      "note": "On the blueprint's CA list: whether income earned on clubbed income is clubbed too"
     },
     {
       "id": "ownership.huf-own-money",
@@ -262,8 +339,8 @@
       }
     },
     {
-      "id": "ownership.huf-forms-on-marriage",
-      "label": "Parth's own HUF begins only when he marries",
+      "id": "ownership.huf-can-form-on-marriage",
+      "label": "Parth's own HUF can be formed once he marries; the plan counts it only from the date he says it was formed",
       "value": true,
       "unit": "yes or no",
       "kind": "reading",
@@ -272,7 +349,8 @@
         "title": "Surjit Lal Chhabda v. CIT (SC, 1975) and C. Krishna Prasad v. CIT (SC, 1974), as quoted in the blueprint",
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
-      }
+      },
+      "note": "Parth's decision (23 Dec 2026): form it after marriage once more dependants join"
     }
   ]
 }

@@ -1,0 +1,21 @@
+{
+  "id": "ownership.parth-gift-to-sister",
+  "module": "ownership",
+  "inputs": {
+    "holder": "sister",
+    "source": {
+      "from": "parth",
+      "how": "gift"
+    }
+  },
+  "expected": {
+    "taxedIn": "sister",
+    "giftTaxable": false
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "A brother is a relative (s.92(5)(g)(i)), so the gift isn't taxed; no clubbing clause names a sibling (s.99(1)), so the income is the sister's",
+  "workedBy": "hand, by the app builder from the fault-finder's reading of s.92 (24 Dec 2026); for the fault-finder to re-work",
+  "source": "fault-finder S5-03",
+  "status": "active"
+}

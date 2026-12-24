@@ -12,22 +12,26 @@
       "spouseSoleNominee": true,
       "spouseEligible": true,
       "spouseHasOwnAccount": true
+    },
+    "afterDeath": {
+      "savingsRate": 0.04,
+      "claimDays": 180
     }
   },
   "expected": {
     "outcome": "closed",
     "interestByYear": [
       0,
-      246000,
-      31002.74,
+      189891.78,
+      146289.04,
       0
     ],
     "principalYear": 2
   },
   "tolerance": 0.01,
   "rounded": false,
-  "working": "Both parents hold their own accounts, so the deceased's closes (para 7(3)). Year 1: four quarters of 61,500. Year 2: 46 days from 24 Dec 2027 to 8 Feb 2028 at 8.2%: 30,00,000 x 0.082 x 46 / 365 = 31,002.74, and the 30 lakh repaid. Scheme interest is counted to the date of death",
+  "working": "Both parents hold their own accounts, so the deceased's closes (para 7(3)). Year 1 as in scss.30L-5y: 1,89,891.78. Year 2: the Oct-Dec 2027 quarter, 61,500, paid Monday 3 Jan 2028; scheme rate from 1 Jan to the death on 8 Feb 2028, 38 days, 30,00,000 x 0.082 x 38 / 365 = 25,610.96; then Post Office Savings Account rate 4% for the assumed 180-day claim period, 30,00,000 x 0.04 x 180 / 365 = 59,178.08 (para 7(2)); the 25,610.96, the 59,178.08 and the 30 lakh arrive on 6 Aug 2028. 61,500 + 25,610.96 + 59,178.08 = 1,46,289.04. Changed after fault-finder points S5-01 (calendar quarters) and S5-02 (savings rate after death, repaid after a claim period)",
   "workedBy": "hand, by the app builder from the blueprint's rules; for the fault-finder to re-work",
-  "source": "blueprint, rounds 3 and 4 (SCSS on a parent's death); dossier Module 6",
+  "source": "blueprint, rounds 3 and 4 (SCSS on a parent's death); dossier Module 6; SCSS 2019 para 7(2) per fault-finder S5-02",
   "status": "active"
 }

@@ -29,10 +29,9 @@ export const adapters = {
   },
   "instruments/fd": (i) => ({ principal: fd.insuredPrincipal(i) }),
   "instruments/scss": (i) => {
-    const flows = scss.scssFlows({ deposit: i.deposit, rate: i.rate, open: i.start, termYears: 5, blockYears: 3, extensions: i.extensions, closeOn: i.closeOn });
+    const flows = scss.scssFlows({ deposit: i.deposit, rate: i.rate, open: i.start, termYears: 5, blockYears: 3, extensions: i.extensions, closeOn: i.closeOn, afterDeath: i.afterDeath });
     const y = bond.byPlanYear(flows, i.start, i.years ?? 6);
-    const yrs = y.interest.slice(1, 6), same = yrs.every((v) => Math.abs(v - yrs[0]) < 1e-6);
-    return { yearlyInterest: same ? yrs[0] : NaN, interestAfterTerm: y.interest[6] ?? 0, interestByYear: y.interest, principalYear: y.principal.findIndex((p) => p > 0),
+    return { interestAfterTerm: y.interest[6] ?? 0, interestByYear: y.interest, principalYear: y.principal.findIndex((p) => p > 0),
       ...(i.death ? { outcome: scss.onDeath(i.death).outcome } : {}) };
   },
   "protection/term": (i) => ({ presentValue: protection.coverByNeeds({ yearlySupport: i.yearlySupport, years: i.years, growth: i.growth, discount: i.discount }).presentValue }),
@@ -40,11 +39,12 @@ export const adapters = {
   "ownership": (i) => ownership.attribute(i, FAMILY),
 };
 
-/** A family for the ownership cases: Parth, his parents, his wife, a minor child and Parth's future HUF. */
+/** A family for the ownership cases: Parth, his parents, his wife, a minor child, a sister, a friend and Parth's future HUF. */
 const FAMILY = [
   { id: "father", kind: "individual", spouseOf: "mother" }, { id: "mother", kind: "individual", spouseOf: "father" },
   { id: "parth", kind: "individual", parents: ["father", "mother"], spouseOf: "wife" }, { id: "wife", kind: "individual", spouseOf: "parth" },
   { id: "child", kind: "individual", parents: ["parth", "wife"], minor: true }, { id: "huf", kind: "huf", members: ["parth", "wife", "child"] },
+  { id: "sister", kind: "individual", parents: ["father", "mother"] }, { id: "friend", kind: "individual" },
 ];
 
 /** Which step of the application plan builds each module ("step n", with its GitHub pull request once open). */

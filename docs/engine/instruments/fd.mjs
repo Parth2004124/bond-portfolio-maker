@@ -40,3 +40,12 @@ export function splitAcrossBanks(amount, perBank) {
   const n = Math.ceil(amount / perBank - 1e-9);
   return Array.from({ length: n }, (_, i) => (i < n - 1 ? perBank : amount - perBank * (n - 1)));
 }
+
+/**
+ * The warning the page shows beside any FD placed for insurance (fault-finder S5-06): the limit is per
+ * depositor per bank across every deposit there, and the planner doesn't read existing holdings.
+ */
+export const INSURANCE_WARNING = {
+  text: "Deposit insurance covers up to Rs 5 lakh for each person at each bank, across all their deposits there, savings and current accounts included, and merged banks count as one. The planner doesn't know what you already hold, so any savings or other FDs at the same bank reduce the insured room shown here.",
+  uses: ["dicgc.limit"],
+};
