@@ -872,6 +872,31 @@
         "url": "https://claude.ai/artifact/49X4XAqrgSm8Ut7Yu8z6oi",
         "checked": "2026-12-24"
       }
+    },
+    {
+      "id": "plan.reinvest-rate",
+      "label": "Rate money is reinvested at after today's holdings mature",
+      "value": 0.07394,
+      "unit": "a year, effective",
+      "kind": "default",
+      "reason": "The 10-year G-sec yield from the by-hand CCIL curve, 7.262% half-yearly on 23 Dec 2026, converted to effective annual; not today's corporate yields, because it drives 25 to 40 years of a plan. It is also the discount rate for term cover. The stress at 1 point lower always runs. CCIL's compounding basis is to confirm",
+      "source": {
+        "title": "Family Investment Planner blueprint, After today's bonds mature, and module 8",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "tax.house-property-deduction",
+      "label": "Standard deduction on rent received",
+      "value": 0.3,
+      "unit": "share of the annual value, after municipal taxes",
+      "kind": "reading",
+      "caPoint": true,
+      "reason": "Rent is income from house property. Section 22(1)(a) of the Income-tax Act, 2025 allows a deduction of 30% of the annual value as determined under section 21. The page takes the rent entered, after municipal taxes, as the annual value; how section 21 sets the annual value is a point for the CA to confirm. Interest on a loan for the property is not deducted",
+      "source": {
+        "title": "Income-tax Act, 2025, section 22(1)(a), as quoted by the fault-finder's recheck of PR #11 (24 Dec 2026); not read here"
+      }
     }
   ]
 }

@@ -1,5 +1,5 @@
 // Browser smoke test: each page on the site opens with no script errors. The family planner's own
-// reference case (Rs 50,000 a month, two parents) joins this file with the new page (plan step 9).
+// reference case (Rs 50,000 a month, two parents) joins this file with the plan screen (plan step 10).
 import { test, expect } from "@playwright/test";
 
 for (const [name, path] of [["small bond planner", "/docs/index.html"], ["family planner (first version)", "/docs/retire.html"]]) {
@@ -12,3 +12,37 @@ for (const [name, path] of [["small bond planner", "/docs/index.html"], ["family
     expect(errors).toEqual([]);
   });
 }
+
+test("the new family page: the first five steps work, keep the case in the browser, and open on a phone", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/docs/family/");
+  await expect(page.getByText("Draft, not reviewed.")).toBeVisible();
+  await expect(page.locator("#s-whose")).toContainText("Dates of birth first");
+  // a figure the page fills in is marked as a default until the family enters its own
+  const expenses = page.locator('label[for="f-protect.monthlyExpenses"]');
+  await expect(expenses).toContainText("default");
+  await expect(page.locator("#s-protect")).toContainText("Built from default figures");
+  await page.locator('[id="f-protect.monthlyExpenses"]').fill("50000");
+  await page.locator('[id="f-protect.monthlyExpenses"]').dispatchEvent("change");
+  await expect(page.locator('label[for="f-protect.monthlyExpenses"]')).not.toContainText("default");
+  // made-up dates of birth: two parents over 60, Parth on a salary
+  for (const [id, v] of [["people.0.dob", "1958-06-10"], ["people.1.dob", "1962-02-01"], ["people.2.dob", "2004-01-01"]]) {
+    await page.locator(`[id="f-${id}"]`).fill(v);
+    await page.locator(`[id="f-${id}"]`).dispatchEvent("change");
+  }
+  await page.locator('[id="f-people.2.otherIncome.salaryOrPension"]').fill("1100000");
+  await page.locator('[id="f-people.2.otherIncome.salaryOrPension"]').dispatchEvent("change");
+  const whose = page.locator("#s-whose");
+  await expect(whose).toContainText("Each parent, by your gift");
+  await expect(whose.locator("tr", { hasText: "Each parent, by your gift" }).locator("td.r")).toHaveText("₹0");
+  await expect(whose.locator("tr", { hasText: "An HUF" })).toContainText("not open yet");
+  await expect(page.locator("#s-family")).toContainText("can open SCSS from the start");
+  await expect(page.locator("#s-protect")).toContainText("Emergency fund: ₹3 lakh");
+  // the case is kept in this browser, and comes back after a reload
+  await page.reload();
+  await expect(page.locator('[id="f-people.0.dob"]')).toHaveValue("1958-06-10");
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual((page.viewportSize()?.width ?? 1280) + 1);
+  expect(errors).toEqual([]);
+});
