@@ -9,7 +9,10 @@ const rulesFile = (/** @type {string} */ year) =>
 
 /** @type {Record<string, (inputs: any) => Record<string, unknown>>} */
 export const adapters = {
-  "tax/holder": (i) => ({ tax: tax.taxUnder({ kind: i.kind, ageBand: i.ageBand, income: i.income }, i.regime, rulesFile(i.taxYear)).tax }),
+  "tax/holder": (i) => {
+    const r = tax.taxUnder({ kind: i.kind, ageBand: i.ageBand, income: i.income }, i.regime, rulesFile(i.taxYear));
+    return { tax: r.tax, taxRounded: r.taxRounded };
+  },
   "tax/tds": (i) => ({ tds: tax.tdsForYear(i, rulesFile(i.taxYear)).tds }),
   "tax/age": (i) => ({ ageBand: tax.ageBand(i.dob, i.taxYear).ageBand, scssEligibleFrom: tax.scssEligibleFrom(i.dob) }),
 };

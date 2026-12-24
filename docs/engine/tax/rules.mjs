@@ -6,11 +6,11 @@ const YEAR = /^(\d{4})-(\d{2})$/;
 const REQUIRED = ["new.slabs", "old.exemption", "old.slabs", "rebate.new", "rebate.old", "rebate.slab-tax-only", "rebate.relief-with-gains",
   "surcharge.new", "surcharge.old", "surcharge.gains-cap", "cess", "standard-deduction", "senior-deposit-deduction", "gains.equity-short",
   "gains.equity-long", "gains.bond-long", "gains.unused-exemption-order", "tds.bond", "tds.deposit", "tds.nil-declaration", "advance-tax",
-  "age.day-before-birthday", "rounding"];
+  "age.day-before-birthday", "rounding", "surcharge.relief-cut-order", "tds.government", "residents-only"];
 
 /**
- * @typedef {{ value: any, unit: string, source: string, label: string, reading?: boolean }} Rule
- * @typedef {{ taxYear: string, law: string, checked: string, sources: Record<string, {title: string, url?: string, checked: string}>, rules: Record<string, Rule> }} RulesFile
+ * @typedef {{ value: any, unit: string, source: string, label: string, reading?: boolean, note?: string }} Rule
+ * @typedef {{ taxYear: string, law: string, checked: string, sources: Record<string, {title: string, url?: string, checked: string, level?: string, readBy?: string}>, rules: Record<string, Rule> }} RulesFile
  */
 
 /**
@@ -83,7 +83,7 @@ export function rulesToEntries(file) {
     return {
       id: `tax.${file.taxYear}.${id}`, label: r.label, value: r.value, unit: r.unit,
       kind: r.reading ? "reading" : "source", caPoint: r.reading ? true : undefined,
-      source: { title: s.title, url: s.url, checked: s.checked },
+      source: { title: s.title, url: s.url, checked: s.checked }, sourceLevel: s.level, readBy: s.readBy, note: r.note,
     };
   });
 }

@@ -1,0 +1,37 @@
+{
+  "id": "tax.tds.government-securities-P-01",
+  "module": "tax/tds",
+  "inputs": {
+    "taxYear": "2026-27",
+    "holder": {
+      "ageBand": "60to79",
+      "canFileNilDeclaration": false
+    },
+    "payers": [
+      {
+        "kind": "government",
+        "interest": 72600,
+        "security": "7.26% GS 2036"
+      },
+      {
+        "kind": "government",
+        "interest": 35000,
+        "security": "7.10% Maharashtra SDL 2034"
+      },
+      {
+        "kind": "government",
+        "interest": 40250,
+        "security": "Floating Rate Savings Bonds 2020"
+      }
+    ]
+  },
+  "expected": {
+    "tds": 4025
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "No TDS on central or state government securities; the Floating Rate Savings Bonds 2020 are an exception, taxed like bonds: 10% of 40,250 (above 10,000)",
+  "workedBy": "hand, by the app builder; for the fault-finder to re-work",
+  "source": "fault-finder review of PRs #2 and #3 (P-01); s.393(4) Table Sl. 6(a)(iii) as quoted in the blueprint",
+  "status": "active"
+}
