@@ -1,0 +1,245 @@
+{
+  "id": "unverified-with-haircut",
+  "settle": "2026-12-24",
+  "horizon": "2032-12-31",
+  "reinvest": 0.07394,
+  "creditTables": {
+    "CRISIL": {
+      "agency": "CRISIL",
+      "asOf": "FY2026 (test table: only the 3-year AA, A and BBB points are the blueprint's figures)",
+      "points": {
+        "AA": [
+          [
+            1,
+            0.0005
+          ],
+          [
+            3,
+            0.0014
+          ]
+        ],
+        "A": [
+          [
+            3,
+            0.0058
+          ]
+        ],
+        "BBB": [
+          [
+            3,
+            0.0197
+          ]
+        ]
+      }
+    }
+  },
+  "recovery": 0.3,
+  "limits": {
+    "bands": [
+      {
+        "from": 0,
+        "perBond": 0.5,
+        "perIssuer": 0.6
+      },
+      {
+        "from": 200000,
+        "perBond": 0.35,
+        "perIssuer": 0.4
+      },
+      {
+        "from": 1000000,
+        "perBond": 0.1,
+        "perIssuer": 0.15
+      }
+    ],
+    "unverified": {
+      "perIssuer": 0.05,
+      "total": 0.1
+    },
+    "sdlPerState": 0.2,
+    "lpFrom": 5000000
+  },
+  "note": "Fictional issuers and offers, made up for the cross-check; not any platform's listings. Money stays under the LP switch, so both sides solve whole lots exactly.",
+  "money": 1000000,
+  "unverifiedHaircut": 0.02,
+  "offers": [
+    {
+      "id": "Ana1",
+      "issuer": "Ana Finance",
+      "kind": "corporate",
+      "rating": "CRISIL AA",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.095,
+      "frequency": "monthly",
+      "maturity": "2029-12-24"
+    },
+    {
+      "id": "Bel1",
+      "issuer": "Bel Finance",
+      "kind": "corporate",
+      "rating": "CRISIL AA",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.098,
+      "frequency": "monthly",
+      "maturity": "2029-12-24"
+    },
+    {
+      "id": "Cor1",
+      "issuer": "Cor Finance",
+      "kind": "corporate",
+      "rating": "CRISIL AA",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.101,
+      "frequency": "monthly",
+      "maturity": "2029-12-24"
+    },
+    {
+      "id": "Dun1",
+      "issuer": "Dun Finance",
+      "kind": "corporate",
+      "rating": "CRISIL AA",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.10400000000000001,
+      "frequency": "monthly",
+      "maturity": "2029-12-24"
+    },
+    {
+      "id": "Esk1",
+      "issuer": "Esk Finance",
+      "kind": "corporate",
+      "rating": "CRISIL AA",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.107,
+      "frequency": "monthly",
+      "maturity": "2029-12-24"
+    },
+    {
+      "id": "Fen1",
+      "issuer": "Fen Finance",
+      "kind": "corporate",
+      "rating": "CRISIL AA",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.11,
+      "frequency": "monthly",
+      "maturity": "2029-12-24"
+    },
+    {
+      "id": "Ana2",
+      "issuer": "Ana Finance",
+      "kind": "corporate",
+      "rating": "CRISIL A",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.1,
+      "frequency": "monthly",
+      "maturity": "2030-06-24"
+    },
+    {
+      "id": "Bel2",
+      "issuer": "Bel Finance",
+      "kind": "corporate",
+      "rating": "CRISIL A",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.10300000000000001,
+      "frequency": "monthly",
+      "maturity": "2030-06-24"
+    },
+    {
+      "id": "Cor2",
+      "issuer": "Cor Finance",
+      "kind": "corporate",
+      "rating": "CRISIL A",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.10600000000000001,
+      "frequency": "monthly",
+      "maturity": "2030-06-24"
+    },
+    {
+      "id": "Dun2",
+      "issuer": "Dun Finance",
+      "kind": "corporate",
+      "rating": "CRISIL A",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.10900000000000001,
+      "frequency": "monthly",
+      "maturity": "2030-06-24"
+    },
+    {
+      "id": "Esk2",
+      "issuer": "Esk Finance",
+      "kind": "corporate",
+      "rating": "CRISIL A",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.112,
+      "frequency": "monthly",
+      "maturity": "2030-06-24"
+    },
+    {
+      "id": "Fen2",
+      "issuer": "Fen Finance",
+      "kind": "corporate",
+      "rating": "CRISIL A",
+      "agency": "CRISIL",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.115,
+      "frequency": "monthly",
+      "maturity": "2030-06-24"
+    },
+    {
+      "id": "U1",
+      "issuer": "Upsilon Ltd",
+      "kind": "corporate",
+      "rating": "CARE AA",
+      "agency": "CARE",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.14,
+      "frequency": "monthly",
+      "maturity": "2029-12-24"
+    },
+    {
+      "id": "U2",
+      "issuer": "Ursa Ltd",
+      "kind": "corporate",
+      "rating": "CARE A+",
+      "agency": "CARE",
+      "lotFace": 10000,
+      "price": 100,
+      "coupon": 0.135,
+      "frequency": "monthly",
+      "maturity": "2029-06-24"
+    }
+  ],
+  "holders": [
+    {
+      "id": "father",
+      "kind": "individual",
+      "slabRate": {
+        "default": 0
+      },
+      "bondGainRate": 0
+    }
+  ]
+}

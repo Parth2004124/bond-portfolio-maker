@@ -59,7 +59,7 @@
         "perIssuer": 0.05,
         "total": 0.1
       },
-      "unit": "share of bond money",
+      "unit": "share of the cap base (the same fixed base as the state-loan cap, blueprint rev 242)",
       "kind": "default",
       "reason": "No default table is borrowed from another agency, so such bonds are held small",
       "source": {
@@ -404,6 +404,139 @@
       "source": {
         "title": "Application plan, step 5 (projection and solvers)",
         "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.limits",
+      "label": "Most in one corporate bond and with one issuer, as shares of corporate bond money",
+      "value": [
+        {
+          "from": 0,
+          "perBond": 0.5,
+          "perIssuer": 0.6
+        },
+        {
+          "from": 200000,
+          "perBond": 0.35,
+          "perIssuer": 0.4
+        },
+        {
+          "from": 1000000,
+          "perBond": 0.1,
+          "perIssuer": 0.15
+        }
+      ],
+      "unit": "share of corporate bond money, by band of that money in rupees",
+      "kind": "default",
+      "reason": "Looser for small amounts, where a few lots fill a tight cap; from Rs 10 lakh the research thread's 10% and 15%",
+      "source": {
+        "title": "Family Investment Planner blueprint, Picking the bonds (R1-11, R5-03)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.sdl-per-state",
+      "label": "Most of the cap base in one state's loans",
+      "value": 0.2,
+      "unit": "share of the cap base: the money after the emergency fund (retirement) or the safe part (family: G-secs, bonds, SCSS, FDs), fixed before the solver runs",
+      "kind": "default",
+      "reason": "A design choice: each state is treated like one issuer; not a sourced rule",
+      "source": {
+        "title": "Family Investment Planner blueprint rev 242 (change log 49)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.lp-switch",
+      "label": "Corporate bond money from which whole lots come from the linear programme with a repair step",
+      "value": 5000000,
+      "unit": "rupees",
+      "kind": "default",
+      "reason": "Below it whole lots are solved exactly, because rounding at Rs 10,000 to Rs 2 lakh can break a limit or leave cash idle; above it the rounding is small and the repair re-checks every limit",
+      "source": {
+        "title": "Family Investment Planner blueprint, Picking the bonds (R1-11, R5-03)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.accrued-setoff",
+      "label": "Accrued interest paid on purchase is set off against the first coupon for tax",
+      "value": true,
+      "unit": "yes or no",
+      "kind": "reading",
+      "caPoint": true,
+      "source": {
+        "title": "Application plan, step 6 (bond picker)",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.tbill-discount",
+      "label": "A T-bill's discount is taxed at the holder's slab rate",
+      "value": true,
+      "unit": "yes or no",
+      "kind": "reading",
+      "caPoint": true,
+      "source": {
+        "title": "Application plan, step 6 (bond picker)",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.value-method",
+      "label": "How the picker values a lot",
+      "value": "after-tax flows, each discounted at the reinvestment rate after the holder's tax in its tax year, less cost and expected credit loss",
+      "unit": "method",
+      "kind": "default",
+      "reason": "A lot is worth buying only if it beats keeping the money at the reinvestment rate after the same holder's tax",
+      "source": {
+        "title": "Application plan, step 6 (bond picker)",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.rate-method",
+      "label": "Tax rate the picker values a holder's bond interest at",
+      "value": "the tax the plan's own interest adds, per rupee of it, under the holder's cheaper regime, used only within a fixed split between holders",
+      "unit": "method",
+      "kind": "default",
+      "reason": "The rate on the next rupee is 104% just past the Rs 12 lakh line, which would value every bond below zero even when the plan's interest as a whole leaves money after tax; the added-tax rate settles where the marginal rate flips",
+      "source": {
+        "title": "Application plan, step 6 (bond picker); blueprint required behaviour 2 asks for the marginal rate",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.split-search",
+      "label": "How the bond money is split between holders",
+      "value": "all to one holder, even, and each holder up to the Rs 12 lakh rebate line at the best yield on offer; then moves of 20%, 10%, 5%, 2% and 1% between pairs while the family's value after the tax engine's tax improves",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Valuing holders at fixed rates makes the programme put all free money on one holder; an outer search over the split, scored by the tax engine on the final pick, finds the split that saves tax (fault-finder P7-01)",
+      "source": {
+        "title": "Application plan, step 6 (bond picker), after fault-finder point P7-01",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.discount-gain",
+      "label": "Gain on a bond bought below face and held to maturity",
+      "value": "taxed as a long-term bond gain (12.5%) or at slab, whichever costs the holder more",
+      "unit": "method",
+      "kind": "reading",
+      "caPoint": true,
+      "source": {
+        "title": "Family Investment Planner blueprint rev 242 (change log 49)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       }
     }
