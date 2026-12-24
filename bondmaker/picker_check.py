@@ -88,7 +88,8 @@ def lot_value(o: dict, h: dict, case: dict) -> float:
         tax = interest * tau
         days = (d(dt) - d(settle)).days
         if principal > 0 and gain > 0:
-            tax += gain * (h["bondGainRate"] if o["kind"] != "tbill" and days > 365 else tau)
+            # held to maturity: long-term bond gain or slab, whichever costs more, until a CA confirms
+            tax += gain * (max(h["bondGainRate"], tau) if o["kind"] != "tbill" and days > 365 else tau)
         pv += (interest + principal - tax) / (1 + case["reinvest"] * (1 - tau)) ** (days / 365)
     c = cost(o)
     years = (d(o["maturity"]) - d(settle)).days / 365
@@ -149,11 +150,11 @@ def solve_band(cols: list[dict], case: dict, lo: float, hi: float, per_bond: flo
     unv = np.array([1.0 if x["unv"] else 0.0 for x in cols])
     if unv.any():
         lim = case["limits"]["unverified"]
-        add(c * unv, -np.inf, lim["total"] * case["money"])
+        add(c * unv, -np.inf, lim["total"] * case.get("capBase", case["money"]))
         for key in {issuer_key(x["o"]) for x in cols if x["unv"]}:
-            add(c * np.array([1.0 if x["unv"] and issuer_key(x["o"]) == key else 0.0 for x in cols]), -np.inf, lim["perIssuer"] * case["money"])
+            add(c * np.array([1.0 if x["unv"] and issuer_key(x["o"]) == key else 0.0 for x in cols]), -np.inf, lim["perIssuer"] * case.get("capBase", case["money"]))
     for st in {x["o"].get("state") for x in cols if x["o"]["kind"] == "sdl"}:
-        add(c * np.array([1.0 if x["o"]["kind"] == "sdl" and x["o"].get("state") == st else 0.0 for x in cols]), -np.inf, case["limits"]["sdlPerState"] * case["money"])
+        add(c * np.array([1.0 if x["o"]["kind"] == "sdl" and x["o"].get("state") == st else 0.0 for x in cols]), -np.inf, case["limits"]["sdlPerState"] * case.get("capBase", case["money"]))
     upper = np.array([min(x["o"].get("maxLots", np.inf), np.floor(case["money"] / x["cost"])) for x in cols])
     res = milp(-np.array([x["value"] for x in cols]), constraints=LinearConstraint(np.array(rows), lb, ub),
                integrality=np.ones(n), bounds=Bounds(np.zeros(n), upper), options={"mip_rel_gap": 1e-9})

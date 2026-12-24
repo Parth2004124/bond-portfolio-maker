@@ -18,16 +18,21 @@ const flows7 = bond.cashFlows({ face: 100, coupon: 0.07, frequency: "annual", ma
 const y9 = bond.yieldFromPrice(bond.cashFlows({ face: 100, coupon: 0.09, frequency: "annual", maturity: "2028-12-24" }, "2026-12-24"), "2026-12-24", 100);
 const disc = corp("DISC", "Disc Co", 0.07, "2028-12-24", { frequency: "annual", lotFace: 100000, price: bond.priceAt(flows7, "2026-12-24", y9) });
 
-test("required behaviour 2: equal yields rank alike for a 0% holder; a 30% holder prefers the bond bought below face", () => {
+test("required behaviour 2: equal yields rank alike for a 0% holder; for a 31.2% holder the ranking follows their after-tax yields", () => {
   const zero = holder("z", 0), thirty = holder("t", 0.312);
   near(picker.afterTaxYield(par, zero, "2026-12-24"), picker.afterTaxYield(disc, zero, "2026-12-24"), 1e-9);
-  // by hand: coupons at 31.2%, the gain on 100 - P at 13% (12.5% + cess) held more than 12 months
+  // by hand: coupons at 31.2%; the gain on 100 - P, held to maturity, at the costlier of 13% (12.5% + cess) and
+  // the holder's 31.2% slab until a CA confirms (blueprint rev 242): 31.2% here
   const P = disc.price, t1 = 365 / 365, t2 = 731 / 365;
   const handPar = irr([[t1, 9 * 0.688], [t2, 9 * 0.688 + 100]], 100);
-  const handDisc = irr([[t1, 7 * 0.688], [t2, 7 * 0.688 + 100 - (100 - P) * 0.13]], P);
+  const handDisc = irr([[t1, 7 * 0.688], [t2, 7 * 0.688 + 100 - (100 - P) * 0.312]], P);
   near(picker.afterTaxYield(par, thirty, "2026-12-24"), handPar, 1e-9);
   near(picker.afterTaxYield(disc, thirty, "2026-12-24"), handDisc, 1e-9);
-  assert.ok(handDisc > handPar + 0.003, `${handDisc} vs ${handPar}`);   // about 6.52% against 6.18%
+  near(handPar, 0.061835, 1e-6);
+  near(handDisc, 0.061998, 1e-6);                                       // the fault-finder's 6.1998%: the edge is only the tax deferred to maturity
+  // for a 10% slab holder the 13% gain rate is the costlier reading, so the gain is taxed at 13%
+  const ten = { ...holder("ten", 0.104), bondGainRate: 0.13 };
+  near(picker.netFlows(disc, ten, "2026-12-24").at(-1).amount / 1000, 7 * (1 - 0.104) + 100 - (100 - P) * 0.13);   // per 100 of face
   // a 0% and a 30% holder with Rs 75,000 each, five lots of each bond on offer and a third bond so the 50%
   // limit can hold: the discount bond goes to the 30% holder, where its after-tax edge is, so the two hold
   // different bonds

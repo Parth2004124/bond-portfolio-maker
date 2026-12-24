@@ -8,8 +8,8 @@
 // issuer as shares of corporate bond money, tightening by band (under Rs 2 lakh, Rs 2 to 10 lakh, from
 // Rs 10 lakh). Corporate money is itself chosen by the solver once government paper is in the mix, so it
 // solves once per band, with corporate money held inside that band, and keeps the best (required
-// behaviour 9). Unverified ratings: 5% per issuer and 10% in all of the bond money. One state's loans:
-// 20% of the bond money. Central government paper: no limit and no credit loss. From Rs 50 lakh of
+// behaviour 9). Unverified ratings: 5% per issuer and 10% in all; one state's loans: 20%; both of one
+// fixed base, the safe money (blueprint rev 242), which the caller passes in. Central government paper: no limit and no credit loss. From Rs 50 lakh of
 // corporate money, whole lots are taken from the linear programme by rounding down and a repair step
 // that re-checks every limit (picker.lp-switch).
 import { cashFlows } from "../instruments/bond.mjs";
@@ -61,6 +61,9 @@ import { expectedLoss, issuerKey as creditIssuerKey, ratingBand } from "../credi
  * @property {string} [minRating]      the lowest band allowed, e.g. "A"
  * @property {number} [unverifiedHaircut]  share of cost assumed lost on an unverified bond; unverified bonds are
  *   left out unless this is given, because no default table is borrowed
+ * @property {number} [capBase]        the base of the unrated and state-loan caps (blueprint rev 242): the money
+ *   invested after the emergency fund (retirement model) or the safe part (family model: G-secs, bonds, SCSS
+ *   and FDs), fixed by the caller and not moved by the solver's corporate choice; default: the bond money
  */
 
 /** One key per issuer (ISIN prefix, else the cleaned name). @param {Offer} o */
@@ -95,9 +98,10 @@ export const lotCost = (o) => (o.lotFace * (o.price + (o.accrued ?? 0))) / 100;
 
 /**
  * One lot's flows after this holder's tax: interest at their slab rate in its tax year (the accrued interest
- * bought is set off against the first coupon, a reading); a gain at maturity on a bond bought below face at
- * the long-term bond rate when held more than 12 months and at slab otherwise, and a T-bill's discount at
- * slab (a reading); a loss on a bond bought above face is not set against interest.
+ * bought is set off against the first coupon, a reading); a gain at maturity on a bond bought below face,
+ * held more than 12 months, at the long-term bond rate or slab, whichever costs more (a reading), and at slab
+ * otherwise; a T-bill's discount at slab (a reading); a loss on a bond bought above face is not set against
+ * interest.
  * @param {Offer} o @param {PickerHolder} h @param {string} settle
  */
 export function netFlows(o, h, settle) {
@@ -110,7 +114,9 @@ export function netFlows(o, h, settle) {
     const offset = Math.min(accrued, f.interest);
     accrued -= offset;
     let tax = (f.interest - offset) * tau;
-    if (f.principal > 0 && gain > 0) tax += gain * (o.kind !== "tbill" && daysBetween(settle, f.date) > 365 ? h.bondGainRate : tau);
+    // a gain held to maturity: as a long-term bond gain or at slab, whichever costs the holder more, until a
+    // CA confirms (blueprint rev 242; registry picker.discount-gain)
+    if (f.principal > 0 && gain > 0) tax += gain * (o.kind !== "tbill" && daysBetween(settle, f.date) > 365 ? Math.max(h.bondGainRate, tau) : tau);
     return { date: f.date, amount: f.interest + f.principal - tax };
   });
 }
@@ -123,9 +129,17 @@ export function netFlows(o, h, settle) {
 export function lotValue(o, h, x) {
   // each flow is discounted at the reinvestment rate after the holder's tax in that flow's tax year
   const pv = netFlows(o, h, x.settle).reduce((a, f) => a + f.amount / (1 + x.reinvest * (1 - rateIn(h, taxYearOf(f.date)))) ** (daysBetween(x.settle, f.date) / 365), 0);
+  return pv - lotCost(o) - lotLoss(o, x);
+}
+
+/**
+ * Expected credit loss on one lot: from its agency's default table, or the haircut for an unverified rating.
+ * @param {Offer} o @param {Pick<PickerInput, "settle" | "creditTables" | "recovery" | "unverifiedHaircut">} x
+ */
+export function lotLoss(o, x) {
   const cost = lotCost(o), years = daysBetween(x.settle, o.maturity) / 365;
   const el = expectedLoss({ kind: o.kind, rating: o.rating, agency: o.agency, exposure: cost, years }, x.creditTables, x.recovery);
-  return pv - cost - (el.unverified ? cost * /** @type {number} */ (x.unverifiedHaircut) : /** @type {number} */ (el.loss));
+  return el.unverified ? cost * /** @type {number} */ (x.unverifiedHaircut ?? 0) : /** @type {number} */ (el.loss);
 }
 
 /**
@@ -165,10 +179,10 @@ function model(cols, x, band, integer) {
   } else if (band.lo > 0) L.push(" band_lo: 0 x0 >= 1");
   const unv = cols.filter((c) => c.unv);
   if (unv.length) {
-    L.push(` unv_all: ${sum((c) => c.unv)} <= ${num(x.limits.unverified.total * x.money * U)}`);
-    for (const k of new Set(unv.map((c) => issuerKey(c.o)))) L.push(` unv_${safe(k)}: ${sum((c) => c.unv && issuerKey(c.o) === k)} <= ${num(x.limits.unverified.perIssuer * x.money * U)}`);
+    L.push(` unv_all: ${sum((c) => c.unv)} <= ${num(x.limits.unverified.total * (x.capBase ?? x.money) * U)}`);
+    for (const k of new Set(unv.map((c) => issuerKey(c.o)))) L.push(` unv_${safe(k)}: ${sum((c) => c.unv && issuerKey(c.o) === k)} <= ${num(x.limits.unverified.perIssuer * (x.capBase ?? x.money) * U)}`);
   }
-  for (const st of new Set(cols.filter((c) => c.o.kind === "sdl").map((c) => c.o.state ?? "?"))) L.push(` sdl_${safe(st)}: ${sum((c) => c.o.kind === "sdl" && (c.o.state ?? "?") === st)} <= ${num(x.limits.sdlPerState * x.money * U)}`);
+  for (const st of new Set(cols.filter((c) => c.o.kind === "sdl").map((c) => c.o.state ?? "?"))) L.push(` sdl_${safe(st)}: ${sum((c) => c.o.kind === "sdl" && (c.o.state ?? "?") === st)} <= ${num(x.limits.sdlPerState * (x.capBase ?? x.money) * U)}`);
   L.push("Bounds");
   cols.forEach((c, j) => L.push(` 0 <= x${j} <= ${Math.floor(Math.min(c.o.maxLots ?? Infinity, x.money / c.cost))}`));
   // a band runs up to Rs 1 below its top, a margin the solver's tolerance can't cross
@@ -202,13 +216,13 @@ export function limitBroken(cols, lots, x, band) {
     const k = issuerKey(c.o);
     if (total((d) => isCorp(d) && issuerKey(d.o) === k) > band.perIssuer * C + tol) return { limit: `one issuer (${c.o.issuer})`, cut: (d) => isCorp(d) && issuerKey(d.o) === k };
   }
-  if (total((c) => c.unv) > x.limits.unverified.total * x.money + tol) return { limit: "unverified in all", cut: (c) => c.unv };
+  if (total((c) => c.unv) > x.limits.unverified.total * (x.capBase ?? x.money) + tol) return { limit: "unverified in all", cut: (c) => c.unv };
   for (const c of cols.filter((d) => d.unv)) {
     const k = issuerKey(c.o);
-    if (total((d) => d.unv && issuerKey(d.o) === k) > x.limits.unverified.perIssuer * x.money + tol) return { limit: `unverified issuer (${c.o.issuer})`, cut: (d) => d.unv && issuerKey(d.o) === k };
+    if (total((d) => d.unv && issuerKey(d.o) === k) > x.limits.unverified.perIssuer * (x.capBase ?? x.money) + tol) return { limit: `unverified issuer (${c.o.issuer})`, cut: (d) => d.unv && issuerKey(d.o) === k };
   }
   for (const c of cols.filter((d) => d.o.kind === "sdl")) {
-    if (total((d) => d.o.kind === "sdl" && d.o.state === c.o.state) > x.limits.sdlPerState * x.money + tol) return { limit: `one state (${c.o.state})`, cut: (d) => d.o.kind === "sdl" && d.o.state === c.o.state };
+    if (total((d) => d.o.kind === "sdl" && d.o.state === c.o.state) > x.limits.sdlPerState * (x.capBase ?? x.money) + tol) return { limit: `one state (${c.o.state})`, cut: (d) => d.o.kind === "sdl" && d.o.state === c.o.state };
   }
   return null;
 }

@@ -34,10 +34,12 @@ export function marginalRates(h, taxYear, planInterest, files) {
 }
 
 /**
- * Pick the bonds with each holder valued at their own marginal rates, repeated until the rates move by less
- * than 0.1 point (at most 20 rounds). With rounds that don't settle, the last pick is returned with
- * settled: false and both of the last two rate sets, for the page to show.
- * @param {Omit<import("./bond-picker.mjs").PickerInput, "holders"> & { holders: Array<{ tax: import("../plan/project.mjs").Holder, money?: number }>, files: any[] }} x
+ * Pick the bonds with each holder's money fixed, each valued at their own rates (marginalRates), repeated
+ * until the rates move by less than 0.1 point (at most 20 rounds). Use it inside a fixed split between
+ * holders: across holders, pickForFamily (family.mjs) searches the split. With rounds that don't settle,
+ * the last pick comes back with usable: false and both of the last two rate sets, for the page to say why;
+ * it is never shown as the plan.
+ * @param {Omit<import("./bond-picker.mjs").PickerInput, "holders"> & { holders: Array<{ tax: import("../plan/project.mjs").Holder, money?: number }>, files: any[], maxRounds?: number }} x
  * @param {{ solve: (lp: string, opts?: any) => any }} highs
  */
 export function pickWithTax(x, highs) {
@@ -59,7 +61,8 @@ export function pickWithTax(x, highs) {
     return { slab, bondGain };
   });
   let rates = ratesFor({}), prev = rates, pick, rounds = 0, settled = false;
-  while (!settled && rounds < 20) {
+  const max = x.maxRounds ?? 20;
+  while (!settled && rounds < max) {
     rounds++;
     const holders = x.holders.map((h, i) => ({ id: h.tax.id, kind: h.tax.kind, money: h.money, slabRate: rates[i].slab, bondGainRate: rates[i].bondGain }));
     pick = pickBonds({ ...x, holders }, highs);
@@ -67,7 +70,9 @@ export function pickWithTax(x, highs) {
     const planned = {};
     for (const hold of pick.holdings) {
       const o = /** @type {import("./bond-picker.mjs").Offer} */ (x.offers.find((q) => q.id === hold.id));
-      const flows = o.kind === "tbill" ? [] : cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, x.settle);
+      // a T-bill's discount is slab income in its maturity's tax year
+      const flows = o.kind === "tbill" ? [{ date: o.maturity, interest: o.lotFace * (1 - o.price / 100) }]
+        : cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, x.settle);
       for (const f of flows) (planned[hold.holder] ??= {})[taxYearOf(f.date)] = (planned[hold.holder][taxYearOf(f.date)] ?? 0) + f.interest * hold.lots;
     }
     const next = ratesFor(planned);
@@ -75,5 +80,6 @@ export function pickWithTax(x, highs) {
     prev = rates;
     rates = next;
   }
-  return { ...pick, rounds, settled, rates: Object.fromEntries(x.holders.map((h, i) => [h.tax.id, prev[i]])), ...(settled ? {} : { lastTwoRates: [prev, rates] }) };
+  // a pick whose rates didn't settle is never the plan: usable is false and the page shows why
+  return { ...pick, rounds, settled, usable: settled, rates: Object.fromEntries(x.holders.map((h, i) => [h.tax.id, prev[i]])), ...(settled ? {} : { lastTwoRates: [prev, rates] }) };
 }

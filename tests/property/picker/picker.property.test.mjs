@@ -51,3 +51,24 @@ test("on small cases the picker's value is the best a brute-force search of whol
       assert.ok(Math.abs(r.value - best) <= 1e-6 * Math.max(1, best) + 1e-6, `picker ${r.value} vs brute force ${best}`);
     }), { runs: 100 });
 });
+
+// The split search is a local search, so it is held to within Rs 2,000 or 0.5% of the best 5%-step split;
+// the fault it guards against (all the money on one holder) costs lakhs a year.
+test("the family split is within Rs 2,000 or 0.5% of the best split in 5% steps, scored by the tax engine", async () => {
+  const { pickerFamily, pickerTax } = await import("../../../docs/engine/index.mjs");
+  const { R26 } = await import("../../helpers/tax.mjs");
+  const g = (/** @type {string} */ id, /** @type {number} */ c, /** @type {string} */ m) => ({ id, issuer: "Government of India", kind: "gsec", lotFace: 10000, price: 100, coupon: c, frequency: "semiannual", maturity: m });
+  check(fc.property(fc.integer({ min: 0, max: 2500000 }), fc.integer({ min: 0, max: 2500000 }), fc.integer({ min: 10, max: 400 }).map((k) => k * 100000),
+    (o1, o2, money) => {
+      const ind = (/** @type {string} */ id, /** @type {number} */ o, /** @type {number | undefined} */ m) => ({ tax: { id, kind: "individual", ageBand: "below60", otherIncome: { slabOther: o } }, ...(m !== undefined ? { money: m } : {}) });
+      const x = base({ offers: [g("G1", 0.074, "2034-12-24"), g("G2", 0.0755, "2036-12-24")], money, files: [R26], holders: [ind("a", o1), ind("b", o2)] });
+      const r = pickerFamily.pickForFamily(x, highs);
+      assert.equal(r.usable, true);
+      for (let k = 0; k <= 20; k++) {
+        const p = pickerTax.pickWithTax({ ...x, holders: [ind("a", o1, (money * k) / 20), ind("b", o2, (money * (20 - k)) / 20)] }, highs);
+        if (!p.usable) continue;
+        const v = pickerFamily.familyValue(x, /** @type {any} */ (p.holdings));
+        assert.ok(/** @type {any} */ (r).familyValue >= v - Math.max(2000, 0.005 * Math.abs(v)), `split ${k}/20 gives ${v}, the search ${/** @type {any} */ (r).familyValue}`);
+      }
+    }), { runs: 12 });
+});
