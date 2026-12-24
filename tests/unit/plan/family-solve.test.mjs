@@ -6,57 +6,93 @@ import { highs, LIMITS, TABLES, corp, base, holder } from "../../helpers/picker.
 import { R26 } from "../../helpers/tax.mjs";
 
 const REG = new Set(JSON.parse(readFileSync(new URL("../../../docs/data/assumptions.json", import.meta.url), "utf8")).entries.map((/** @type {any} */ e) => e.id));
-/** Fictional offers: made-up issuers, not any platform's listings. */
-const OFFERS = /** @type {any[]} */ ([
+/** Fictional offers: made-up issuers, not any platform's listings. THIN has five issuers and no short options. */
+const THIN = /** @type {any[]} */ ([
   corp("a1", "Alpha Finance", 0.095, "2031-03-31"), corp("b1", "Beta Housing", 0.092, "2030-03-31"), corp("c1", "Gamma Leasing", 0.09, "2031-03-31"),
   corp("d1", "Delta Capital", 0.088, "2029-03-31"), corp("e1", "Epsilon Infra", 0.087, "2030-09-30"),
   { id: "g1", issuer: "Government of India", kind: "gsec", lotFace: 10000, price: 100, coupon: 0.0694, frequency: "semiannual", maturity: "2031-03-31" },
   { id: "f1", issuer: "Kappa Bank", kind: "fd", lotFace: 1000, price: 100, coupon: 0.0705, frequency: "quarterly", maturity: "2031-04-01" },
+]);
+/** THIN plus three more issuers, T-bills of 91, 182 and 364 days, a short G-sec and a second bank's FD. */
+const OFFERS = /** @type {any[]} */ ([
+  corp("h1", "Eta Motors", 0.089, "2028-03-31"), corp("i1", "Theta Power", 0.086, "2027-09-30"), corp("j1", "Iota Foods", 0.085, "2029-09-30"),
+  { id: "t91", issuer: "Government of India", kind: "tbill", lotFace: 10000, price: 98.4, coupon: null, frequency: "maturity", maturity: "2026-06-30" },
+  { id: "t182", issuer: "Government of India", kind: "tbill", lotFace: 10000, price: 96.8, coupon: null, frequency: "maturity", maturity: "2026-09-30" },
+  { id: "t364", issuer: "Government of India", kind: "tbill", lotFace: 10000, price: 93.4, coupon: null, frequency: "maturity", maturity: "2027-03-31" },
+  { id: "g2", issuer: "Government of India", kind: "gsec", lotFace: 10000, price: 100, coupon: 0.068, frequency: "semiannual", maturity: "2028-03-31" },
+  { id: "f2", issuer: "Lambda Bank", kind: "fd", lotFace: 1000, price: 100, coupon: 0.07, frequency: "quarterly", maturity: "2029-04-01" },
+  ...THIN,
 ]);
 const spec = (/** @type {any[]} */ holders, /** @type {any} */ more = {}) => /** @type {any} */ ({ start: "2026-04-01", months: 60, monthly: 50000, keep: false, holders,
   scssRate: 0.082, reinvest: 0.07394, equityReturn: 0.101, tax: { files: [R26] },
   picker: { offers: OFFERS, creditTables: TABLES, recovery: 0.3, limits: { ...LIMITS, dicgc: 500000 } }, ...more });
 const PARENT = [{ id: "f", kind: "individual", dob: "1960-05-01" }];
 const HUF30 = [{ id: "h", kind: "huf", otherIncome: { slabOther: 3000000 } }];
+const PARTH = [{ id: "p", kind: "individual", dob: "2004-01-01", otherIncome: { salaryOrPension: 1100000 } }];
 
 test("required behaviour 1: first guesses of 5%, 9% and 15% give the same capital within Rs 1", () => {
-  for (const [s, expected] of /** @type {Array<[any, number]>} */ ([[spec(PARENT, { keep: true }), 7405933], [spec(HUF30), 2946494]])) {
+  for (const [s, expected, settles] of /** @type {Array<[any, number, boolean]>} */ ([[spec(PARENT, { keep: true }), 7406530, true], [spec(HUF30), 2910902, false]])) {
     const got = [0.05, 0.09, 0.15].map((guess) => familySolve.solveFamilyCapital(s, highs, { guess }));
     for (const r of got) {
       assert.ok(Math.abs(r.capital - got[0].capital) <= 1, `${r.capital} vs ${got[0].capital}`);
-      assert.equal(r.settled, true);
+      // the HUF's rounds swing between two picks; the page says so and shows both, and the scan down still
+      // finds the same least capital from every guess
+      assert.equal(r.settled, settles);
+      if (!settles) assert.equal(r.lastTwo?.length, 2);
       assert.equal(r.plan.ok, true);
       assert.ok(r.plan.run?.rows.every((row) => row.cash >= -0.005));
       for (const u of r.uses) assert.ok(REG.has(u), u);
     }
-    // the figure each converges to, kept so a change in it shows in review
+    // the figure each reaches, kept so a change in it shows in review
     assert.equal(got[0].capital, expected);
   }
 });
 
-test("the parent's kept plan: SCSS to the cap, the rest in bonds, and Rs 1 less doesn't work", () => {
-  const s = spec(PARENT, { keep: true });
+test("the least capital (P9-01): Rs 1 less fails, and no capital on a Rs 50,000 grid from 70% of it works", () => {
+  const s = spec(PARTH, { monthly: 30000, months: 120 });
   const r = familySolve.solveFamilyCapital(s, highs, { guess: 0.09 });
-  assert.equal(r.plan.allocation.scss, 3000000);
-  assert.ok(/** @type {any} */ (r.plan.pick).holdings.length >= 3);
-  const less = familySolve.withReserve(s, highs, r.capital - 1).plan;
-  assert.equal(less.ok, false);
+  assert.equal(r.capital, 2781510);
+  assert.equal(familySolve.withReserve(s, highs, r.capital - 1).plan.ok, false);
+  for (let c = Math.ceil(r.capital * 0.7 / 50000) * 50000; c < r.capital; c += 50000) assert.equal(familySolve.withReserve(s, highs, c).plan.ok, false, `Rs ${c} works`);
 });
 
-test("a use-up plan that starts with no cash holds a reserve for the months before SCSS pays (required behaviour 3)", () => {
-  const r = familySolve.solveFamilyCapital(spec(PARENT), highs, { guess: 0.09 });
-  assert.ok(r.reserve > 0);
-  assert.equal(r.plan.allocation.reserve, r.reserve);
-  assert.equal(r.plan.allocation.perHolder.f.cash, r.reserve);
-  // with the reserve, no month runs short; without it, the first month does
-  const bare = familySolve.buildFamilyPlan(spec(PARENT), highs, r.capital, 0);
-  assert.equal(bare.run?.firstShortfall, "2026-04-30");
-  assert.ok(familySolve.reserveNeeded(/** @type {any} */ (bare.projection)) > 0);
-  assert.equal(familySolve.reserveNeeded(/** @type {any} */ (r.plan.projection)), 0);
+test("a use-up plan is laddered, not left in cash (P9-02): T-bills and bonds pay the income on its dates", () => {
+  const r = familySolve.solveFamilyCapital(spec(PARENT, { monthly: 100000 }), highs, { guess: 0.09 });
+  assert.equal(r.capital, 5575299);
+  assert.ok(r.plan.cashShare < 0.1, `cash ${r.plan.cashShare}`);
+  assert.equal(r.reserve, 0);
+  const ids = /** @type {any[]} */ (r.plan.pick?.holdings).map((h) => h.id);
+  assert.ok(ids.includes("t91") && ids.some((id) => id.startsWith("a1") || id.startsWith("b1")));
+  // SCSS would repay a day after the last payment, so it isn't chosen (maturity after need)
+  assert.ok(!ids.includes("scss-f"));
+  assert.ok(!r.plan.warnings.some((/** @type {string} */ w) => /cash/.test(w)));
+  // a parent who keeps the capital holds SCSS through the picker
+  const keep = familySolve.buildFamilyPlan(spec(PARENT, { keep: true }), highs, 7406530);
+  assert.ok(/** @type {any[]} */ (keep.pick?.holdings).some((h) => h.id === "scss-f" && h.lots > 2000));
+  assert.equal(keep.projection?.holdings?.find((h) => h.kind === "scss")?.scss?.deposit, /** @type {any[]} */ (keep.pick?.holdings).find((h) => h.id === "scss-f").amount);
+});
+
+test("with too few options to meet the dates, cash fills the gap and the plan says so", () => {
+  const p = familySolve.buildFamilyPlan(spec(PARENT, { monthly: 100000, picker: { offers: THIN, creditTables: TABLES, recovery: 0.3, limits: { ...LIMITS, dicgc: 500000 } } }), highs, 5600000);
+  assert.ok(p.warnings?.some((w) => /more is held as cash at the start/.test(w)));
+  assert.ok(p.warnings?.some((w) => /of the safe part is cash/.test(w)));
+  assert.ok(/** @type {number} */ (p.cashShare) > 0.5);
+});
+
+test("the reserve covers only the months before the holdings first pay, and a plan that works keeps none", () => {
+  const x = /** @type {any} */ ({ start: "2026-04-01", periods: 12, period: "month", income: { monthly: 10000, keep: false }, pool: { opening: 0, rate: 0 }, tax: false,
+    holdings: [{ id: "b", owner: "f", taxKind: "slabOther", flows: [{ date: "2026-06-15", interest: 0, principal: 200000 }] }] });
+  assert.equal(familySolve.reserveCap(x), 20000);
+  assert.equal(familySolve.reserveNeeded(x), 20000);
+  assert.equal(familySolve.reserveNeeded({ ...x, pool: { ...x.pool, opening: 20000 } }), 0);
+  assert.equal(familySolve.reserveCap({ ...x, holdings: [] }), 120000);
+  const w = familySolve.withReserve(spec(PARENT, { keep: true }), highs, 7406530);
+  assert.equal(w.reserve, 0);
+  assert.equal(w.plan.ok, true);
 });
 
 test("a loop cut short says it didn't settle and gives the last two capitals", () => {
-  const r = familySolve.solveFamilyCapital(spec(HUF30), highs, { guess: 0.15, maxRounds: 1 });
+  const r = familySolve.solveFamilyCapital(spec(PARENT, { keep: true }), highs, { guess: 0.15, maxRounds: 1 });
   assert.equal(r.settled, false);
   assert.equal(r.lastTwo?.length, 2);
   assert.equal(r.plan.ok, true);

@@ -48,6 +48,7 @@ export function pickToHoldings(picked, offers, settle) {
   return picked.map((p) => {
     const o = offers.find((q) => q.id === p.id);
     if (!o) throw new Error(`No offer ${p.id}`);
+    if (o.kind === "scss") return { ...scssHolding(p.holder, p.lots * o.lotFace, settle, /** @type {number} */ (o.coupon)), startValue: p.amount };
     const gainPerLot = Math.max(0, o.lotFace - (o.lotFace * o.price) / 100);
     const flows = o.kind === "tbill"
       ? [{ date: o.maturity, interest: gainPerLot * p.lots, principal: (o.lotFace * o.price * p.lots) / 100 }]

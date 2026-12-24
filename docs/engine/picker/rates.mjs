@@ -6,8 +6,7 @@ import { bestRegime } from "../tax/holder.mjs";
 import { rulesFor } from "../tax/rules.mjs";
 import { ageBand } from "../tax/age.mjs";
 import { taxYearDates, taxYearOf } from "../core/dates.mjs";
-import { pickBonds } from "./bond-picker.mjs";
-import { cashFlows } from "../instruments/bond.mjs";
+import { pickBonds, offerFlows } from "./bond-picker.mjs";
 
 const STEP = 1000;
 
@@ -72,7 +71,7 @@ export function pickWithTax(x, highs) {
       const o = /** @type {import("./bond-picker.mjs").Offer} */ (x.offers.find((q) => q.id === hold.id));
       // a T-bill's discount is slab income in its maturity's tax year
       const flows = o.kind === "tbill" ? [{ date: o.maturity, interest: o.lotFace * (1 - o.price / 100) }]
-        : cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, x.settle);
+        : offerFlows(o, x.settle);
       for (const f of flows) (planned[hold.holder] ??= {})[taxYearOf(f.date)] = (planned[hold.holder][taxYearOf(f.date)] ?? 0) + f.interest * hold.lots;
     }
     const next = ratesFor(planned);

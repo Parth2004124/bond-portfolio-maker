@@ -5,8 +5,7 @@
 // (pickWithTax) settles; and every split is scored by the tax engine itself on the final pick. Only a
 // settled pick can be the plan.
 import { pickWithTax } from "./rates.mjs";
-import { lotCost, lotLoss } from "./bond-picker.mjs";
-import { cashFlows } from "../instruments/bond.mjs";
+import { lotCost, lotLoss, offerFlows } from "./bond-picker.mjs";
 import { daysBetween, heldMoreThan12Months, taxYearDates, taxYearOf } from "../core/dates.mjs";
 import { bestRegime, taxUnder } from "../tax/holder.mjs";
 import { rulesFor } from "../tax/rules.mjs";
@@ -49,7 +48,7 @@ export function incomeByYear(x, holdings) {
     };
     const gain = o.lotFace - (o.lotFace * o.price) / 100;
     if (o.kind === "tbill") { add(o.maturity, "slabOther", gain); continue; }
-    for (const f of cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, x.settle)) {
+    for (const f of offerFlows(o, x.settle)) {
       add(f.date, "slabOther", f.interest);
       if (f.principal > 0 && gain > 0) add(f.date, heldMoreThan12Months(x.settle, f.date) ? "bondLong" : "slabOther", gain);
     }
@@ -90,8 +89,7 @@ export function familyValue(x, holdings) {
   let v = 0;
   for (const h of holdings) {
     const o = /** @type {Offer} */ (x.offers.find((q) => q.id === h.id));
-    const flows = o.kind === "tbill" ? [{ date: o.maturity, interest: 0, principal: o.lotFace }]
-      : cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, x.settle);
+    const flows = offerFlows(o, x.settle);
     v += h.lots * (flows.reduce((a, f) => a + (f.interest + f.principal) * df(f.date), 0) - lotCost(o) - lotLoss(o, x));
   }
   for (const years of Object.values(addedTax(x, holdings))) for (const [y, t] of Object.entries(years)) v -= t * df(taxYearDates(y).end);

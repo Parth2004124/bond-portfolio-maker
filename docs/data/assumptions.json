@@ -755,6 +755,32 @@
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       }
+    },
+    {
+      "id": "picker.cash-needs",
+      "label": "Cash the plan needs by each date",
+      "value": "the picker meets the income and dated outflows on every date from the options' flows after tax, SCSS beside it and start cash; start cash is limited to the needs before the first payment, unless the options on offer can't meet the dates without more, which the plan then flags; the whole plan without equity, the year to the first refill with it",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Fault-finder P9-02: a use-up plan put most of its money in cash; split and maturities are chosen together (decision 5A)",
+      "source": {
+        "title": "Application plan, step 7b, after fault-finder point P9-02",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.cash-rate",
+      "label": "What idle cash is worth in the picker's choice",
+      "value": 0.03,
+      "unit": "a year, before tax",
+      "kind": "default",
+      "reason": "Money left as cash sits in a savings account, not at the reinvestment rate, so the picker counts it at this rate and prefers a T-bill, an FD or a short bond; the cash rows and the projection still grow cash at the reinvestment rate, so they agree on what the money can pay",
+      "source": {
+        "title": "Application plan, step 7b, after fault-finder point P9-02",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
     }
   ]
 }

@@ -9,12 +9,12 @@
 // always checked on a plan built at that capital with whole lots, and raised until that plan works.
 // Each round also sizes the cash reserve (required behaviour 3): the least cash, held before SCSS and the
 // bonds, that keeps every month's cash at zero or more until they pay. It is shown as its own line.
-import { allocate } from "./allocate.mjs";
+import { allocate, scssOpen } from "./allocate.mjs";
 import { familyProjection, pickToHoldings } from "./family.mjs";
 import { project } from "./project.mjs";
 import { solveCapital } from "./solve.mjs";
 import { pickForFamily } from "../picker/family.mjs";
-import { addMonths } from "../core/dates.mjs";
+import { addMonths, monthEnds } from "../core/dates.mjs";
 
 /**
  * @typedef {import("./project.mjs").ProjectionInput} ProjectionInput
@@ -48,25 +48,53 @@ import { addMonths } from "../core/dates.mjs";
  * @param {FamilySpec} x @param {{ solve: (lp: string, opts?: any) => any }} highs @param {number} capital @param {number} [reserve]
  */
 export function buildFamilyPlan(x, highs, capital, reserve = 0) {
-  const allocation = allocate({ capital, reserve, start: x.start, holders: x.holders, monthly: x.monthly, k: x.k, emergencyMonths: x.emergencyMonths,
-    monthlyExpenses: x.monthlyExpenses, outflows: x.outflows, useScss: x.useScss, useEquity: x.useEquity, equityShare: x.equityShare, scssCap: x.scssCap });
+  // SCSS is one of the picker's options, beside bonds, T-bills and FDs, so the split of the safe part and its
+  // dates are chosen together (decision 5A; fault-finder P9-02); the allocation itself places none
+  const allocation = allocate({ capital, reserve, useScss: false, start: x.start, holders: x.holders, monthly: x.monthly, k: x.k, emergencyMonths: x.emergencyMonths,
+    monthlyExpenses: x.monthlyExpenses, outflows: x.outflows, useEquity: x.useEquity, equityShare: x.equityShare, scssCap: x.scssCap });
   if (!allocation.ok) return { ok: false, reason: allocation.reason, allocation };
   const a = /** @type {any} */ (allocation);
   let pick = null, bonds = /** @type {any[]} */ ([]);
-  if (a.bondsAndFds > 0.005 && x.picker.offers.length) {
-    const lastMonth = addMonths(x.start, x.months);
-    pick = pickForFamily({ offers: x.picker.offers, money: a.bondsAndFds, settle: x.start, horizon: x.picker.horizon ?? lastMonth, reinvest: x.reinvest,
+  // the cash the safe part must pay by each date (fault-finder P9-02): the whole
+  // plan when there is no equity; with equity, the year to the first refill, after which the refill and,
+  // when cash would run dry, the equity itself pay (the stress cases show what a fall then costs)
+  const safeMonths = a.equity > 0.005 ? Math.min(x.months, 12) : x.months;
+  const ends = monthEnds(x.start, safeMonths);
+  const needs = ends.map((date, i) => ({ date, amount: x.monthly * (1 + (x.growth ?? 0)) ** Math.floor(i / 12) }))
+    .concat((x.outflows ?? []).filter((o) => o.date > x.start && o.date <= ends[ends.length - 1]).map((o) => ({ date: o.date, amount: o.amount })));
+  const scssOffers = x.useScss === false ? [] : x.holders.filter((h) => scssOpen(h, x.start).ok).map((h) => ({ id: `scss-${h.id}`, issuer: "SCSS", kind: /** @type {const} */ ("scss"),
+    onlyFor: h.id, lotFace: 1000, price: 100, coupon: x.scssRate, frequency: /** @type {const} */ ("quarterly"), maturity: addMonths(x.start, 60), maxLots: Math.floor((x.scssCap ?? 3000000) / 1000) }));
+  const offers = [...scssOffers, ...x.picker.offers];
+  /** @type {string[]} */
+  const notes = [];
+  if (a.bondsAndFds > 0.005 && offers.length) {
+    // a use-up plan needs nothing after its last payment, so an option that repays later is vetoed
+    const lastMonth = x.keep ? addMonths(x.start, x.months) : monthEnds(x.start, x.months)[x.months - 1];
+    const pickWith = (/** @type {number | undefined} */ cashCap) => pickForFamily({ cashCap, offers, money: a.bondsAndFds, settle: x.start, horizon: x.picker.horizon ?? lastMonth, reinvest: x.reinvest,
       creditTables: x.picker.creditTables, recovery: x.picker.recovery, limits: x.picker.limits, minRating: x.picker.minRating, unverifiedHaircut: x.picker.unverifiedHaircut,
-      capBase: a.capBase, files: x.tax.files,
+      capBase: a.capBase, files: x.tax.files, needs,
       // each holder's money is their own, so each holder's bond money is fixed and no split is searched
       holders: x.holders.map((h) => ({ tax: h, money: a.perHolder[h.id].rest })) }, highs);
+    pick = pickWith(undefined);
+    // when the options on offer can't pay the income on its dates with start cash only for the months
+    // before they first pay, cash fills the gap and the plan says so
+    if (pick.usable && /** @type {any} */ (pick).needsMet === false) {
+      const cap = /** @type {number} */ (/** @type {any} */ (pick).cashCap);
+      pick = pickWith(Infinity);
+      const extra = (/** @type {any} */ (pick).startCash ?? 0) - cap;
+      if (extra > 1) notes.push(`The options on offer can't pay the income on its dates by themselves, so Rs ${Math.round(extra).toLocaleString("en-IN")} more is held as cash at the start; shorter options (T-bills, short bonds or FDs) would put it to work`);
+    }
     if (!pick.usable) return { ok: false, reason: pick.reason, allocation };
-    bonds = pickToHoldings(/** @type {any[]} */ (pick.holdings), x.picker.offers, x.start);
+    if (/** @type {any} */ (pick).needsMet === false) return { ok: false, reason: "the options and the money can't pay the income on its dates", allocation, pick };
+    bonds = pickToHoldings(/** @type {any[]} */ (pick.holdings), offers, x.start);
   }
   const projection = familyProjection({ allocation: a, start: x.start, months: x.months, monthly: x.monthly, growth: x.growth, keep: x.keep, scssRate: x.scssRate,
     bonds, reinvest: x.reinvest, equityReturn: x.equityReturn, k: x.k, holders: x.holders, tax: x.tax, outflows: x.outflows });
   const run = project(projection);
-  return { ok: run.ok, capital, allocation: a, pick, projection, run };
+  // a plan that sits mostly in cash is flagged (fault-finder P9-02): cash earns the reinvestment rate only by assumption
+  const cashShare = a.safe > 0 ? projection.pool.opening / a.safe : 0;
+  const warnings = [...(a.warnings ?? []), ...notes, ...(cashShare > 0.5 ? [`${Math.round(cashShare * 100)}% of the safe part is cash at the start`] : [])];
+  return { ok: run.ok, capital, allocation: a, pick, projection, run, cashShare, warnings };
 }
 
 /**
@@ -108,13 +136,28 @@ export function reserveNeeded(p) {
  */
 export function withReserve(x, highs, capital) {
   let reserve = 0, plan = buildFamilyPlan(x, highs, capital, 0);
-  for (let i = 0; i < 20 && plan.projection; i++) {
+  // the reserve covers only the months before the plan's holdings first pay (fault-finder P9-02)
+  const cap = plan.projection ? reserveCap(plan.projection) : 0;
+  for (let i = 0; i < 20 && plan.projection && !plan.ok; i++) {
     const extra = reserveNeeded(plan.projection);
-    if (extra < 0.5 || reserve >= /** @type {number} */ (plan.allocation.invested)) break;
-    reserve = Math.ceil(reserve + extra);
+    if (extra < 0.5 || reserve >= Math.min(cap, /** @type {number} */ (plan.allocation.invested))) break;
+    const next = Math.min(cap, Math.ceil(reserve + extra));
+    if (next <= reserve) break;
+    reserve = next;
     plan = buildFamilyPlan(x, highs, capital, reserve);
   }
   return { plan, reserve };
+}
+
+/**
+ * The most the reserve may hold: the income and outflows due before the plan's holdings first pay.
+ * @param {ProjectionInput} p
+ */
+export function reserveCap(p) {
+  const first = (p.holdings ?? []).flatMap((h) => h.flows.map((f) => f.date)).filter((d) => d > p.start).sort()[0] ?? "9999-12-31";
+  const ends = monthEnds(p.start, p.periods).filter((d) => d < first);
+  return ends.reduce((s, _, i) => s + p.income.monthly * (1 + (p.income.growth ?? 0)) ** Math.floor(i / 12), 0)
+    + (p.outflows ?? []).filter((o) => o.date > p.start && o.date < first).reduce((s, o) => s + o.amount, 0);
 }
 
 /**
@@ -162,5 +205,18 @@ export function solveFamilyCapital(x, highs, o = {}) {
   let { plan, reserve } = withReserve(x, highs, capital), raised = 0;
   for (let step = 1; !plan.ok && raised < 60; raised++, step *= 2) ({ plan, reserve } = withReserve(x, highs, (capital = Math.ceil(capital + step))));
   if (!plan.ok) throw new Error("No capital found that pays this income with whole lots");
-  return { capital, reserve, plan, rounds, settled, raised, history, ...(settled ? {} : { lastTwo: history.slice(-2) }), uses: ["plan.capital-loop", "plan.reserve", ...(/** @type {string[]} */ (plan.allocation.uses ?? []))] };
+  // a plan isn't monotone in its capital (fault-finder P9-01): scan down in 1% steps to 30% below and keep
+  // the least capital that works, then search down to the rupee between it and the step below it
+  const works = (/** @type {number} */ c) => withReserve(x, highs, c);
+  const grid = Array.from({ length: 30 }, (_, k) => Math.ceil(capital * (1 - 0.01 * (k + 1))));
+  let least = capital;
+  for (const c of grid) { const w = works(c); if (w.plan.ok) { least = c; ({ plan, reserve } = w); } }
+  let lo = Math.max(...grid.filter((c) => c < least), Math.ceil(capital * 0.7) - 1);
+  for (let i = 0; i < 40 && least - lo > 1; i++) {
+    const mid = Math.ceil((lo + least) / 2), w = works(mid);
+    if (w.plan.ok) { least = mid; ({ plan, reserve } = w); } else lo = mid;
+  }
+  const scanned = capital - least;
+  capital = least;
+  return { capital, reserve, plan, scannedDown: scanned, rounds, settled, raised, history, ...(settled ? {} : { lastTwo: history.slice(-2) }), uses: ["plan.capital-loop", "plan.reserve", ...(/** @type {string[]} */ (plan.allocation.uses ?? []))] };
 }
