@@ -3,6 +3,10 @@
 .banner .wrap { padding: 8px 20px; }
 .steps-layout { display: grid; grid-template-columns: 200px 1fr; gap: 20px; padding: 20px; align-items: start; }
 @media (max-width: 900px) { .steps-layout { grid-template-columns: 1fr; padding: 14px; } }
+/* a grid item grows to its widest table unless told it may shrink; the tables then scroll inside it */
+.steps-layout > * { min-width: 0; }
+table.t td { overflow-wrap: anywhere; }
+table.t input[type=number] { min-width: 90px; }
 nav.steps { position: sticky; top: 12px; }
 @media (max-width: 900px) { nav.steps { position: static; } }
 nav.steps ol { margin: 0; padding-left: 20px; font-size: .92rem; line-height: 1.9; }
