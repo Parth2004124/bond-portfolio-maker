@@ -517,7 +517,7 @@
     {
       "id": "picker.split-search",
       "label": "How the bond money is split between holders",
-      "value": "all to one holder, even, and each holder up to the Rs 12 lakh rebate line at the best yield on offer; then moves of 20%, 10%, 5%, 2% and 1% between pairs while the family's value after the tax engine's tax improves",
+      "value": "all to one holder, even, and each holder up to the Rs 12 lakh rebate line (other income counted as the rebate test counts it, salary after the standard deduction) at the best yield on offer; then moves of 20%, 10%, 5%, 2% and 1% between pairs while the family's value after the tax engine's tax improves",
       "unit": "method",
       "kind": "default",
       "reason": "Valuing holders at fixed rates makes the programme put all free money on one holder; an outer search over the split, scored by the tax engine on the final pick, finds the split that saves tax (fault-finder P7-01)",
@@ -536,6 +536,195 @@
       "caPoint": true,
       "source": {
         "title": "Family Investment Planner blueprint rev 242 (change log 49)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.safe-years",
+      "label": "Years of income the family plan's safe part holds",
+      "value": 7,
+      "unit": "years",
+      "kind": "default",
+      "reason": "So no equity money is needed within 7 years, matching the veto on equity for needs inside 7 years",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 6",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.allocation-order",
+      "label": "Order the family's money is placed in",
+      "value": "emergency fund; then the safe part (k years of the first year's income plus dated needs within k years) in SCSS first for each holder who may open it, then government securities, listed corporate bonds and FDs as the picker chooses; the rest in a Nifty 50 index fund",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Parth's pick (23 Dec 2026): the solver picks the split of the safe part within the limits; SCSS first because it is the highest-paying safe option an eligible parent can hold",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 6",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "equity.return",
+      "label": "Equity return the plan assumes",
+      "value": 0.101,
+      "unit": "a year, effective, after fund costs",
+      "kind": "source",
+      "reason": "Two Nifty 50 index funds' 5-year return to 30 Nov 2026 after costs (UTI 10.05%, Bandhan 10.12%); a fund's past return, not a forecast. Parth can lower it; the stress cases always run",
+      "source": {
+        "title": "AMFI NAVs, as read for the blueprint (module 5)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "asOf": "2026-11-30",
+        "checked": "2026-12-23"
+      }
+    },
+    {
+      "id": "equity.refill-rule",
+      "label": "When equity is sold to refill the safe part",
+      "value": "at each plan year's end, if that year's equity return was 0 or more, sell oldest lot first, net of the gains tax, to bring cash plus principal still to come back to k years of next year's income plus needs due within k years; never a lot held 12 months or less (sold on or before the same date a year after it was bought) unless cash would run dry; after a fall, sell only if cash would run dry",
+      "unit": "method",
+      "kind": "default",
+      "reason": "The blueprint's refill rule, as written; with tax left out a lot's age changes nothing, so the 12-month hold applies only when tax is modelled",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 6 and R1-03",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "equity.gains-tax-timing",
+      "label": "When the tax on an equity sale is paid",
+      "value": "set aside from the sale's proceeds on the sale date; the rest of the year's tax on the usual dates",
+      "unit": "method",
+      "kind": "default",
+      "reason": "The refill must leave k years of income after the tax the sale itself causes; setting the tax aside at once is the earlier, safer cash date",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 6",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "equity.losses",
+      "label": "Equity sold at a loss",
+      "value": "the loss is not set against gains",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Setting losses off would lower the tax; leaving it out can only overstate it, until a CA confirms how each loss may be set off and carried forward",
+      "source": {
+        "title": "Family Investment Planner blueprint, Tax rules",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "equity.end-value",
+      "label": "Equity left at the end of the plan",
+      "value": "counted at its value less the tax if it were all sold on the last day",
+      "unit": "method",
+      "kind": "default",
+      "reason": "The money kept at the end is money the family could spend; unrealised gains carry tax",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 7",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.end-age",
+      "label": "Age the plan runs to",
+      "value": 100,
+      "unit": "the youngest individual holder's age",
+      "kind": "default",
+      "reason": "25 years is short for parents aged 60 or more when using the capital up; the blueprint sets 95 to 100, default 100",
+      "source": {
+        "title": "Family Investment Planner blueprint, R1-22",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.death-case",
+      "label": "One parent from a date",
+      "value": "the survivor holds everything from that date; the deceased's SCSS is closed and repaid to the nominee with the savings rate during the claim; a spouse who is joint holder or sole nominee may continue it only if they hold no SCSS account of their own (SCSS 2019 para 7(3)) and within the cap, which never happens when both parents hold their own accounts; the money is reinvested",
+      "unit": "method",
+      "kind": "reading",
+      "caPoint": true,
+      "source": {
+        "title": "Family Investment Planner blueprint, R1-21 and the SCSS death item (research dossier Module 13); SCSS 2019 para 7(3), per fault-finder P8-02",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "stress.equity-lower",
+      "label": "Equity stress: returns lower every year",
+      "value": 0.04,
+      "unit": "a year",
+      "kind": "default",
+      "reason": "The blueprint's stress case",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 5",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "stress.equity-fall",
+      "label": "Equity stress: peak-to-trough fall within the first 12 months",
+      "value": 0.59,
+      "unit": "share of value",
+      "kind": "source",
+      "reason": "2008's drawdown, harsher than 2008's calendar-year fall",
+      "source": {
+        "title": "NSE, Nifty 50 30-year whitepaper (February 2026), via the blueprint (module 5)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-23"
+      }
+    },
+    {
+      "id": "stress.reinvest-lower",
+      "label": "Stress: money reinvested at a lower rate",
+      "value": 0.01,
+      "unit": "a year",
+      "kind": "default",
+      "reason": "The decision engine's worst stress: rates 1 point lower at each reinvestment",
+      "source": {
+        "title": "Family Investment Planner blueprint, the decision engine, attacking the pick",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "stress.inflation-high",
+      "label": "Stress: an inflation-linked income rising faster",
+      "value": 0.06,
+      "unit": "a year",
+      "kind": "default",
+      "reason": "The top of the inflation target band; CPI was 6.17% in November 2026 (R1-15)",
+      "source": {
+        "title": "Family Investment Planner blueprint, R1-15",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "stress.reinvest-table",
+      "label": "Reinvestment rates shown as a table",
+      "value": [
+        0.05,
+        0.06,
+        0.07,
+        0.08,
+        0.09
+      ],
+      "unit": "a year",
+      "kind": "default",
+      "reason": "The blueprint's table at 5% to 9%",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 4",
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       }

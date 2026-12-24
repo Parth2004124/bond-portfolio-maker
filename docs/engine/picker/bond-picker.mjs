@@ -13,7 +13,7 @@
 // corporate money, whole lots are taken from the linear programme by rounding down and a repair step
 // that re-checks every limit (picker.lp-switch).
 import { cashFlows } from "../instruments/bond.mjs";
-import { daysBetween, taxYearOf } from "../core/dates.mjs";
+import { daysBetween, heldMoreThan12Months, taxYearOf } from "../core/dates.mjs";
 import { expectedLoss, issuerKey as creditIssuerKey, ratingBand } from "../credit.mjs";
 
 /**
@@ -116,7 +116,7 @@ export function netFlows(o, h, settle) {
     let tax = (f.interest - offset) * tau;
     // a gain held to maturity: as a long-term bond gain or at slab, whichever costs the holder more, until a
     // CA confirms (blueprint rev 242; registry picker.discount-gain)
-    if (f.principal > 0 && gain > 0) tax += gain * (o.kind !== "tbill" && daysBetween(settle, f.date) > 365 ? Math.max(h.bondGainRate, tau) : tau);
+    if (f.principal > 0 && gain > 0) tax += gain * (o.kind !== "tbill" && heldMoreThan12Months(settle, f.date) ? Math.max(h.bondGainRate, tau) : tau);
     return { date: f.date, amount: f.interest + f.principal - tax };
   });
 }

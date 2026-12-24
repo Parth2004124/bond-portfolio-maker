@@ -7,6 +7,14 @@
 //
 // Months: a plan starting on the 1st pays first at that month's end; any other start pays first at the
 // end of the next month, and that first period earns interest for its actual days.
+// Equity (blueprint module 6): an optional Nifty 50 sleeve beside the safe part. At each plan year's end,
+// if that year's equity return was 0 or more, enough is sold, oldest lot first and net of the gains tax,
+// to bring the safe part (cash plus principal still to come) back to k years of next year's income plus
+// the dated outflows due within k years. Only lots held more than 12 months are sold for this, so the gain
+// is long-term; only when cash would run dry is any lot sold, a younger one at the short-term rate. With
+// tax left out a lot's age changes nothing, so the 12-month hold applies only when tax is modelled.
+// Dated outflows (a child's school fees, a wedding, health premiums) leave the cash on their dates.
+//
 // "month" is the real model. "year" pays the income once at each year's end and settles that year's tax
 // with it; it exists for the hand-worked identity cases and uses the first tax year's rules throughout.
 import { addMonths, daysBetween, monthEnds, taxYearOf, taxYearDates, toDay } from "../core/dates.mjs";
@@ -14,16 +22,22 @@ import { rulesFor } from "../tax/rules.mjs";
 import { ageBand } from "../tax/age.mjs";
 import { bestRegime } from "../tax/holder.mjs";
 import { tdsForYear, canFileNilDeclaration, advanceTax } from "../tax/tds.mjs";
+import { returnFor, openLots, sellOldestFirst, lotsValue } from "../instruments/equity.mjs";
 
 /**
- * @typedef {{ date: string, interest: number, principal: number }} Flow
- * @typedef {"slabOther" | "seniorDepositInterest"} IncomeKind
+ * @typedef {{ date: string, interest: number, principal: number, gain?: number }} Flow  gain: the part of the
+ *   principal that is a gain on a bond bought below face and held more than 12 months; it is taxed as a
+ *   long-term bond gain or at slab, whichever costs the holder more (registry picker.discount-gain)
+ * @typedef {"slabOther" | "seniorDepositInterest" | "equityLong" | "equityShort" | "bondLong"} IncomeKind
  * @typedef {object} Holding
  * @property {string} id
  * @property {string} owner        the holder whose income its interest is
  * @property {Flow[]} flows
  * @property {IncomeKind} taxKind
  * @property {{ id: string, kind: "bond" | "deposit" | "government", security?: string }} [payer]  for TDS; none means no TDS
+ * @property {string} [issuer]      for the stress case where the largest issuer defaults
+ * @property {"corporate" | "gsec" | "sdl" | "tbill" | "scss" | "fd"} [kind]
+ * @property {Record<string, any>} [scss]  for an SCSS account, the scssFlows input it was made from (the death case re-makes it)
  * @property {number} [startValue]  what the holding is worth at the start (its price, or face for one bought at par);
  *   default: the principal it still has to repay. Counts in the capital a kept plan must keep
  *
@@ -53,9 +67,25 @@ import { tdsForYear, canFileNilDeclaration, advanceTax } from "../tax/tds.mjs";
  * @property {Holding[]} [holdings]
  * @property {Holder[]} [holders]
  * @property {false | TaxSettings} tax
+ * @property {Equity} [equity]
+ * @property {Array<{ date: string, amount: number, label: string }>} [outflows]  dated cash needs paid from the cash
+ * @property {Array<{ from: string, to: string, date: string }>} [transfers]  from this date on, income and gains
+ *   that would be the first holder's are the second's (a death: the survivor holds everything)
+ *
+ * @typedef {object} Equity
+ * @property {import("../instruments/equity.mjs").Lot[]} lots
+ * @property {number | number[]} returns  effective annual return by plan year (the last repeats)
+ * @property {number} k                   years of next year's income the safe part is refilled to
  */
 
 const CASH_EPS = 0.005, KEEP_EPS = 0.001;
+
+/** Whose income something of `id`'s is on a date, after any transfers. @param {ProjectionInput} x @param {string} id @param {string} date */
+export function ownerAt(x, id, date) {
+  let who = id;
+  for (const t of [...(x.transfers ?? [])].sort((a, b) => (a.date < b.date ? -1 : 1))) if (t.date <= date && t.from === who) who = t.to;
+  return who;
+}
 
 /** @param {ProjectionInput} x */
 function validate(x) {
@@ -69,8 +99,11 @@ function validate(x) {
     const share = Object.values(owners).reduce((a, b) => a + b, 0);
     if (Math.abs(share - 1) > 1e-9) throw new Error("the pool's owner shares must add up to 1");
     const ids = new Set((x.holders ?? []).map((h) => h.id));
-    for (const id of [...Object.keys(owners), ...(x.holdings ?? []).map((h) => h.owner)]) if (!ids.has(id)) throw new Error(`No holder ${id}`);
+    for (const id of [...Object.keys(owners), ...(x.holdings ?? []).map((h) => h.owner), ...(x.equity?.lots ?? []).map((l) => l.holder ?? "(none)")]) if (!ids.has(id)) throw new Error(`No holder ${id}`);
   }
+  if (x.equity && !(x.equity.k >= 0)) throw new Error("the safe part's k years must be 0 or more");
+  for (const t of x.transfers ?? []) { toDay(t.date); if (x.tax && !(x.holders ?? []).some((h) => h.id === t.to)) throw new Error(`No holder ${t.to}`); }
+  for (const o of x.outflows ?? []) { toDay(o.date); if (!(o.amount >= 0)) throw new Error(`the outflow ${o.label} must be 0 or more`); }
 }
 
 /**
@@ -90,13 +123,14 @@ export function project(x) {
     if (k >= 0 && f.date > x.start) byPeriod[k].push({ h, f });
   }
   const uses = x.period === "month" && !x.start.endsWith("-01") ? ["plan.first-period"] : [];
+  if (x.equity) uses.push("equity.refill-rule", "equity.gains-tax-timing", "equity.losses", "equity.end-value");
   if (!x.tax) return { ...cash(x, ends, byPeriod, new Map(), 0), rounds: 0, taxByHolderYear: {}, uses };
   const tax = x.tax, max = tax.maxRounds ?? 50;
   let plan = tax.firstGuess === "high" ? highGuess(x, ends) : { at: new Map(), after: 0 }, prev = plan;
   let run = cash(x, ends, byPeriod, plan.at, plan.after), rounds = 0, settled = false;
   while (rounds < max && !settled) {
     rounds++;
-    const next = schedule(x, taxFor(x, run.booked), ends);
+    const next = schedule(x, taxFor(x, run.booked), ends, run.gainsPaid);
     settled = maxDiff(next.at, plan.at) + Math.abs(next.after - plan.after) < 0.01;
     prev = plan;
     plan = next;
@@ -137,18 +171,74 @@ function cash(x, ends, byPeriod, taxAt, taxAfter) {
   // whole months earn (1 + rate)^(1/12); a first period that starts mid-month earns for its days
   const firstDays = !yearly && !x.start.endsWith("-01") ? daysBetween(x.start, ends[0]) : 0;
   const growthAt = (/** @type {number} */ k) => yearly ? 1 + x.pool.rate : (1 + x.pool.rate) ** (k === 0 && firstDays ? firstDays / 365 : 1 / 12);
-  /** @type {Record<string, Record<string, { slabOther: number, seniorDepositInterest: number, payers: Record<string, { kind: "bond" | "deposit" | "government", security?: string, interest: number }> }>>} */
+  /** @type {Record<string, Record<string, { slabOther: number, seniorDepositInterest: number, equityLong: number, equityShort: number, bondLong: number, payers: Record<string, { kind: "bond" | "deposit" | "government", security?: string, interest: number }> }>>} */
   const booked = {};
-  const book = (/** @type {string} */ holder, /** @type {string} */ date, /** @type {IncomeKind} */ kind, /** @type {number} */ amount, /** @type {Holding["payer"]} */ payer) => {
-    const key = yearly ? `${taxYearOf(x.start)}#${date}` : taxYearOf(date);
-    const y = ((booked[holder] ??= {})[key] ??= { slabOther: 0, seniorDepositInterest: 0, payers: {} });
+  const book = (/** @type {string} */ who, /** @type {string} */ date, /** @type {IncomeKind} */ kind, /** @type {number} */ amount, /** @type {Holding["payer"]} */ payer) => {
+    const holder = ownerAt(x, who, date), key = yearly ? `${taxYearOf(x.start)}#${date}` : taxYearOf(date);
+    const y = ((booked[holder] ??= {})[key] ??= { slabOther: 0, seniorDepositInterest: 0, equityLong: 0, equityShort: 0, bondLong: 0, payers: {} });
     y[kind] += amount;
     if (payer) (y.payers[payer.id] ??= { kind: payer.kind, security: payer.security, interest: 0 }).interest += amount;
   };
+  const keyOf = (/** @type {string} */ date) => (yearly ? `${taxYearOf(x.start)}#${date}` : taxYearOf(date));
+  // the tax a sale adds, by the tax engine, to what each seller has booked so far in that tax year
+  const saleTax = (/** @type {import("../instruments/equity.mjs").Sale[]} */ list, /** @type {string} */ date, /** @type {Record<string, number>} */ byHolder = {}) => {
+    if (!x.tax || !list.length) return 0;
+    const t = x.tax, key = keyOf(date), taxYear = key.split("#")[0], rules = rulesFor(taxYear, t.files);
+    let total = 0;
+    for (const h of x.holders ?? []) {
+      const mine = list.filter((v) => ownerAt(x, /** @type {string} */ (v.holder), date) === h.id && v.gain > 0);
+      if (!mine.length) continue;
+      const band = h.kind === "huf" ? undefined : h.dob ? ageBand(h.dob, taxYear).ageBand : h.ageBand;
+      const b = booked[h.id]?.[key], base = { ...(h.otherIncome ?? {}) };
+      for (const k of /** @type {IncomeKind[]} */ (["slabOther", "seniorDepositInterest", "equityLong", "equityShort"])) if (b?.[k]) base[k] = (base[k] ?? 0) + b[k];
+      const withSale = { ...base };
+      for (const v of mine) { const k = v.long ? "equityLong" : "equityShort"; withSale[k] = (withSale[k] ?? 0) + v.gain; }
+      const tax = (/** @type {Record<string, number>} */ i) => bestRegime(/** @type {any} */ ({ kind: h.kind, ageBand: band, income: i }), rules).chosen.tax;
+      const added = tax(withSale) - tax(base);
+      byHolder[h.id] = added;
+      total += added;
+    }
+    return total;
+  };
+  const eq = x.equity, lots = eq ? openLots(eq.lots, x.start) : [], years = yearly ? x.periods : Math.ceil(x.periods / 12);
+  const longOnly = !!x.tax;
+  let level = 1;
+  /** @type {Array<import("../instruments/equity.mjs").Sale & { date: string, reason: "refill" | "dry" }>} */
+  const sales = [];
+  /** tax set aside from each sale's proceeds on its date, by holder and tax year; the schedule pays only the rest */
+  /** @type {Record<string, Record<string, number>>} */
+  const gainsPaid = {};
+  // sell enough that `need` is left after the tax the sale adds, which is set aside from its proceeds on the
+  // sale date (registry: equity.gains-tax-timing); equity losses are not set against gains (equity.losses)
+  const sell = (/** @type {number} */ need, /** @type {string} */ date, /** @type {boolean} */ only, /** @type {"refill" | "dry"} */ reason) => {
+    let gross = need;
+    for (let i = 0; i < 20; i++) {
+      const next = need + saleTax(sellOldestFirst(lots, gross, date, level, { longOnly: only, dryRun: true }).sales, date);
+      if (Math.abs(next - gross) < 0.005) { gross = next; break; }
+      gross = next;
+    }
+    const done = sellOldestFirst(lots, gross, date, level, { longOnly: only });
+    /** @type {Record<string, number>} */
+    const byHolder = {};
+    const tax = saleTax(done.sales, date, byHolder);
+    for (const [h, v] of Object.entries(byHolder)) ((gainsPaid[h] ??= {})[keyOf(date)] ??= 0), (gainsPaid[h][keyOf(date)] += v);
+    for (const v of done.sales) {
+      sales.push({ ...v, date, reason });
+      if (x.tax && v.gain > 0) book(/** @type {string} */ (v.holder), date, v.long ? "equityLong" : "equityShort", v.gain, undefined);
+    }
+    return done.proceeds - tax;
+  };
+  /** @type {number[]} */
+  const outAt = ends.map(() => 0);
+  for (const o of x.outflows ?? []) { const k = ends.findIndex((e) => o.date <= e); if (k >= 0 && o.date > x.start) outAt[k] += o.amount; }
+  const principalAfter = ends.map((e) => (x.holdings ?? []).reduce((a, h) => a + h.flows.filter((f) => f.date > e).reduce((s, f) => s + f.principal, 0), 0));
+  const incomeIn = (/** @type {number} */ y) => (y < years ? 12 * x.income.monthly * (1 + (x.income.growth ?? 0)) ** y : 0);
   let pool = x.pool.opening, shortfall = -1, minCash = Infinity;
   const rows = [];
   for (let k = 0; k < ends.length; k++) {
     const date = ends[k];
+    const planYearNo = yearly ? k : Math.floor(k / 12);
+    if (eq) level *= yearly ? 1 + returnFor(eq.returns, planYearNo) : (1 + returnFor(eq.returns, planYearNo)) ** (k === 0 && firstDays ? firstDays / 365 : 1 / 12);
     // a negative balance is a shortfall: it never earns (or owes) interest
     const poolInterest = pool > 0 ? pool * (growthAt(k) - 1) : 0;
     pool += poolInterest;
@@ -158,22 +248,40 @@ function cash(x, ends, byPeriod, taxAt, taxAfter) {
       inflow += f.interest + f.principal;
       interest += f.interest;
       if (x.tax && f.interest) book(h.owner, yearly ? date : f.date, h.taxKind, f.interest, h.payer);
+      if (x.tax && f.gain) book(h.owner, yearly ? date : f.date, "bondLong", f.gain, undefined);
     }
-    const year = yearly ? k : Math.floor(k / 12);   // the income rises once a year: payments 13 to 24 are year 2's
+    const year = planYearNo;   // the income rises once a year: payments 13 to 24 are year 2's
     const income = (yearly ? 12 : 1) * x.income.monthly * (1 + (x.income.growth ?? 0)) ** year;
-    const tax = taxAt.get(k) ?? 0;
-    pool += inflow - income - tax;
+    const tax = taxAt.get(k) ?? 0, outflow = outAt[k];
+    pool += inflow - income - tax - outflow;
+    let sold = 0;
+    if (eq) {
+      const yearEnd = yearly || (k + 1) % 12 === 0;
+      if (yearEnd && returnFor(eq.returns, planYearNo) >= 0) {
+        const horizonEnd = addMonths(date, 12 * eq.k);
+        const goals = (x.outflows ?? []).filter((o) => o.date > date && o.date <= horizonEnd).reduce((a, o) => a + o.amount, 0);
+        const need = eq.k * incomeIn(planYearNo + 1) + goals - (pool + principalAfter[k]);
+        if (need > CASH_EPS) { const got = sell(need, date, longOnly, "refill"); pool += got; sold += got; }
+      }
+      if (pool < -CASH_EPS) { const got = sell(-pool, date, false, "dry"); pool += got; sold += got; }
+    }
     if (pool < -CASH_EPS && shortfall < 0) shortfall = k;
     minCash = Math.min(minCash, pool);
-    rows.push({ period: k + 1, date, poolInterest, interest, inflow, income, tax, cash: pool });
+    rows.push({ period: k + 1, date, poolInterest, interest, inflow, income, tax, outflow, cash: pool, ...(eq ? { equity: lotsValue(lots, level), equitySold: sold } : {}) });
   }
   const last = ends[ends.length - 1];
   const principalLeft = (x.holdings ?? []).reduce((a, h) => a + h.flows.filter((f) => f.date > last).reduce((s, f) => s + f.principal, 0), 0);
-  const final = pool + principalLeft - taxAfter;
-  const target = x.income.keep ? (x.income.target ?? x.pool.opening + startValue(x)) : 0;
+  // equity left at the end counts at its value less the tax if it were all sold on the last day
+  const equityLeft = lotsValue(lots, level), equityEndTax = equityLeft > 0 ? saleTax(sellOldestFirst(lots, equityLeft, last, level, { dryRun: true }).sales, last) : 0;
+  const final = pool + principalLeft + equityLeft - equityEndTax - taxAfter;
+  const target = x.income.keep ? (x.income.target ?? x.pool.opening + startValue(x) + equityStart(x)) : 0;
   const kept = final >= target - KEEP_EPS;
-  return { ok: shortfall < 0 && kept, firstShortfall: shortfall < 0 ? null : rows[shortfall].date, minCash, final, target, taxAfterEnd: taxAfter, rows, booked };
+  return { ok: shortfall < 0 && kept, firstShortfall: shortfall < 0 ? null : rows[shortfall].date, minCash, final, target, taxAfterEnd: taxAfter, rows, booked, gainsPaid,
+    ...(eq ? { equityLeft, equityEndTax, equitySales: sales } : {}) };
 }
+
+/** The equity lots' value at the start. @param {ProjectionInput} x */
+export const equityStart = (x) => (x.equity?.lots ?? []).reduce((a, l) => a + (l.value ?? l.cost), 0);
 
 /** The holdings' value at the start: each one's startValue, or the principal it still has to repay. @param {ProjectionInput} x */
 export function startValue(x) {
@@ -195,8 +303,17 @@ function taxFor(x, booked) {
       const band = h.kind === "huf" ? undefined : h.dob ? ageBand(h.dob, taxYear).ageBand : h.ageBand;
       const other = h.otherIncome ?? {}, holder = { kind: h.kind, ageBand: band, income: other };
       const merged = { ...other };
-      for (const k of /** @type {IncomeKind[]} */ (["slabOther", "seniorDepositInterest"])) if (inc[k]) merged[k] = (merged[k] ?? 0) + inc[k];
-      const without = bestRegime(/** @type {any} */ (holder), rules).chosen, withPlan = bestRegime(/** @type {any} */ ({ ...holder, income: merged }), rules).chosen;
+      for (const k of /** @type {IncomeKind[]} */ (["slabOther", "seniorDepositInterest", "equityLong", "equityShort", "bondLong"])) if (inc[k]) merged[k] = (merged[k] ?? 0) + inc[k];
+      const without = bestRegime(/** @type {any} */ (holder), rules).chosen;
+      let withPlan = bestRegime(/** @type {any} */ ({ ...holder, income: merged }), rules).chosen;
+      // a discount gain held to maturity: as a long-term bond gain or at slab, whichever costs more (rev 242)
+      if (inc.bondLong) {
+        /** @type {Record<string, number>} */
+        const asSlab = { ...merged, slabOther: (merged.slabOther ?? 0) + inc.bondLong, bondLong: (merged.bondLong ?? 0) - inc.bondLong };
+        if (!(asSlab.bondLong > 0)) delete asSlab.bondLong;
+        const alt = bestRegime(/** @type {any} */ ({ ...holder, income: asSlab }), rules).chosen;
+        if (alt.tax > withPlan.tax) withPlan = alt;
+      }
       const nil = band ? canFileNilDeclaration({ ageBand: band, estimatedTax: withPlan.tax, totalIncome: withPlan.totalIncome, regime: withPlan.regime }, rules) : false;
       const payers = Object.values(inc.payers).map((p) => ({ kind: p.kind, interest: p.interest, security: p.security }));
       const tds = band ? tdsForYear({ taxYear, holder: { ageBand: band, canFileNilDeclaration: nil }, payers }, rules) : { tds: 0, perPayer: payers.map(() => 0) };
@@ -212,9 +329,11 @@ function taxFor(x, booked) {
  * instalments for holders under 60, the balance at filing, a refund later. TDS is credited against the
  * plan's added tax (the holder's other income is assumed to settle its own tax). Yearly: the year's added
  * tax is paid at the year's end.
+ * Tax already set aside at an equity sale is taken off the amount still to pay.
  * @param {ProjectionInput} x @param {Record<string, Record<string, any>>} taxes @param {string[]} ends
+ * @param {Record<string, Record<string, number>>} gainsPaid
  */
-function schedule(x, taxes, ends) {
+function schedule(x, taxes, ends, gainsPaid) {
   const t = /** @type {TaxSettings} */ (x.tax);
   /** @type {Map<number, number>} */
   const at = new Map();
@@ -225,19 +344,20 @@ function schedule(x, taxes, ends) {
     if (k < 0) after += amount; else at.set(k, (at.get(k) ?? 0) + amount);
   };
   for (const [hid, years] of Object.entries(taxes)) for (const [key, y] of Object.entries(years)) {
-    if (x.period === "year") { put(key.split("#")[1], y.added); continue; }
+    const atSale = gainsPaid[hid]?.[key] ?? 0;
+    if (x.period === "year") { put(key.split("#")[1], y.added - atSale); continue; }
     // each payer's TDS is cut from its payments in the year, in proportion to their interest
     let cut = 0;
     for (const [payerId, owed] of Object.entries(/** @type {Record<string, number>} */ (y.tdsByPayer))) {
       if (!owed) continue;
-      const paid = (x.holdings ?? []).filter((h) => h.owner === hid && h.payer?.id === payerId)
-        .flatMap((h) => h.flows.filter((f) => f.interest > 0 && taxYearOf(f.date) === y.taxYear));
+      const paid = (x.holdings ?? []).filter((h) => h.payer?.id === payerId)
+        .flatMap((h) => h.flows.filter((f) => f.interest > 0 && taxYearOf(f.date) === y.taxYear && ownerAt(x, h.owner, f.date) === hid));
       const total = paid.reduce((a, f) => a + f.interest, 0);
       for (const f of paid) put(f.date, (owed * f.interest) / total);
       cut += owed;
     }
     const rules = rulesFor(y.taxYear, t.files), end = taxYearDates(y.taxYear).end;
-    const left = y.added - cut;
+    const left = y.added - cut - atSale;
     const adv = y.ageBand ? advanceTax({ taxYear: y.taxYear, ageBand: y.ageBand, taxAfterTds: left }, rules).instalments : [];
     let advPaid = 0;
     for (const i of adv) { put(i.date, i.amount); advPaid += i.amount; }

@@ -1,0 +1,36 @@
+{
+  "id": "family.refill-gains-tax",
+  "module": "plan/family",
+  "inputs": {
+    "start": "2026-04-01",
+    "months": 24,
+    "monthlyIncome": 8333.333333333334,
+    "safe": 200000,
+    "safeReturn": 0,
+    "equityReturn": 0,
+    "k": 6,
+    "holder": {
+      "ageBand": "below60",
+      "otherIncome": {
+        "slabOther": 3000000
+      }
+    },
+    "lot": {
+      "bought": "2024-04-01",
+      "cost": 1000000,
+      "value": 2000000
+    }
+  },
+  "expected": {
+    "safeAfterRefill": 600000,
+    "sold": 517379.68,
+    "gainsTax": 17379.68,
+    "long": true
+  },
+  "tolerance": 0.01,
+  "rounded": false,
+  "working": "At 31 Mar 2027 the cash is 2L - 12 x 8,333.33 = 1L, so 6 x 1L - 1L = 5L must be left after tax. The lot is half gain and two years old, so a sale G is taxed 12.5% x (G/2 - 1.25L) x 1.04 (30% slab from other income, so no rebate or unused exemption). G - 0.065G + 16,250 = 5L gives G = 4,83,750 / 0.935 = 5,17,379.68; tax 0.125 x (2,58,689.84 - 1,25,000) x 1.04 = 17,379.68; the safe part ends the year at 6L",
+  "workedBy": "hand (app builder), checked against the blueprint formula",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026): Family: refill sells equity and pays gains tax",
+  "status": "active"
+}
