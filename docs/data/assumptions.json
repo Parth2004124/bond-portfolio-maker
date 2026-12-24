@@ -1,4 +1,107 @@
 {
   "note": "Every figure the planner uses, with its kind and source. Entries are added by the pull request that first uses them; see docs/engine/core/provenance.mjs for the rules each entry must meet.",
-  "entries": []
+  "entries": [
+    {
+      "id": "credit.recovery",
+      "label": "Share recovered after a corporate bond defaults",
+      "value": 0.3,
+      "unit": "share of the amount owed",
+      "kind": "default",
+      "reason": "Covers both averages read: 30.09% across 633 resolved IBC cases (IIM Bangalore study for IBBI, 22 May 2025) and 31.63% to December 2025 (CareEdge). Both are mostly bank loans, not bonds.",
+      "source": {
+        "title": "Research dossier, Module 8",
+        "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU",
+        "checked": "2026-12-23"
+      }
+    },
+    {
+      "id": "credit.recovery-days",
+      "label": "Time from admission to resolution in an IBC case",
+      "value": 745,
+      "unit": "days",
+      "kind": "source",
+      "source": {
+        "title": "Research dossier, Module 8 (IIM Bangalore study for IBBI, 22 May 2025)",
+        "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU",
+        "checked": "2026-12-23"
+      }
+    },
+    {
+      "id": "credit.default-income-stop",
+      "label": "Years a defaulted bond pays nothing in the stress case",
+      "value": 3,
+      "unit": "years",
+      "kind": "default",
+      "reason": "About 745 days from admission, rounded up, plus the time before admission",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 4",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "credit.beyond-table",
+      "label": "Cumulative default beyond the agency table's last year rises in proportion to the years",
+      "value": "proportional",
+      "unit": "method",
+      "kind": "default",
+      "reason": "The planner's own extension, carried over from the first version; it is shown as an assumption and capped at 100%",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 4",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "credit.unverified-limits",
+      "label": "Limits for a bond rated only by an agency whose default table is not read",
+      "value": {
+        "perIssuer": 0.05,
+        "total": 0.1
+      },
+      "unit": "share of bond money",
+      "kind": "default",
+      "reason": "No default table is borrowed from another agency, so such bonds are held small",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 4",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "bond.discount-basis",
+      "label": "Discounting basis",
+      "value": {
+        "corporate": "act365",
+        "gsec": "periods"
+      },
+      "unit": "method",
+      "kind": "default",
+      "reason": "Platform yields to maturity are on a 365-day basis; G-sec and SDL yields are per half-year period, so a par bond on a coupon date prices at exactly par",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 4a",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "bond.sale-cost",
+      "label": "Cost of selling a G-sec early on NDS-OM's odd-lot segment",
+      "value": {
+        "mostTraded": 0.0025,
+        "older": [
+          0.005,
+          0.01
+        ]
+      },
+      "unit": "share of price",
+      "kind": "default",
+      "reason": "No measured dealer spread exists yet; Parth's own logged spreads replace these",
+      "source": {
+        "title": "Family Investment Planner blueprint, module 4a",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    }
+  ]
 }

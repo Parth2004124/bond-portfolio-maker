@@ -1,0 +1,24 @@
+{
+  "id": "bond.gsec-par-3y-up-1pt",
+  "module": "instruments/bond",
+  "inputs": {
+    "kind": "gsec-reprice",
+    "face": 100,
+    "coupon": 0.0726,
+    "frequency": "semiannual",
+    "settle": "2026-12-24",
+    "maturity": "2029-12-24",
+    "quotedYield": 0.0726,
+    "shift": 0.01
+  },
+  "expected": {
+    "price": 100,
+    "priceAfterShift": 97.39
+  },
+  "tolerance": 0.01,
+  "rounded": false,
+  "working": "Par at 7.26% with half-yearly coupons; reprice at 8.26%: Rs 97.39 per Rs 100",
+  "workedBy": "blueprint writer, checked against dossier Module 14",
+  "source": "blueprint, module 4a (price risk checked by the blueprint writer; dossier Module 14 agrees within Rs 0.03)",
+  "status": "active"
+}
