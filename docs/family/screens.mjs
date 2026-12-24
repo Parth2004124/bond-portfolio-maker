@@ -29,12 +29,12 @@ export function personFacts(p, start) {
   };
 }
 
-/** The 30% standard deduction on rent (registry tax.house-property-deduction). */
+/** The 30% deduction on rent, s.22(1)(a) of the Income-tax Act, 2025 (registry tax.house-property-deduction). */
 export const RENT_DEDUCTION = 0.3;
 
 /**
  * A person as the tax engine's holder, in a tax year. Rent is house-property income: 70% of it, after the
- * 30% standard deduction, joins the slab income (fault-finder P11-02).
+ * 30% deduction of s.22(1)(a), joins the slab income (fault-finder P11-02).
  * @param {Person} p @param {string} taxYear
  */
 export function holderOf(p, taxYear) {

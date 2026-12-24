@@ -8,7 +8,7 @@ export const STORE_KEY = "family-planner-case-v1";
 
 /**
  * @typedef {{ salaryOrPension?: number, slabOther?: number, seniorDepositInterest?: number, rent?: number }} OtherIncome
- *   rent: rent received in the year, after municipal taxes; taxed after the 30% standard deduction
+ *   rent: rent received in the year, after municipal taxes; taxed after the 30% deduction of s.22(1)(a) of the 2025 Act
  * @typedef {{ id: string, label: string, role: "father" | "mother" | "self", dob: string, otherIncome: OtherIncome, oldRegimeDeductions?: number }} Person
  * @typedef {object} Case
  * @property {number} version
