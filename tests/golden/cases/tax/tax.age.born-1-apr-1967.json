@@ -1,0 +1,17 @@
+{
+  "id": "tax.age.born-1-apr-1967",
+  "module": "tax/age",
+  "inputs": {
+    "dob": "1967-04-01",
+    "taxYear": "2026-27"
+  },
+  "expected": {
+    "ageBand": "60to79"
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "Reaches 60 on 31 Mar 2027 under the day-before-birthday rule, so a senior for 2026-27",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, fault rounds 3 and 4; CA to confirm",
+  "status": "waiting"
+}

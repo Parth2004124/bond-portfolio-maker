@@ -6,3 +6,9 @@ data/.cache/
 # Private bond offer lists (Wint Wealth terms bar republishing)
 data/my_offers*
 data/.cache/
+
+# Node development tools and test output
+node_modules/
+coverage/
+test-results/
+playwright-report/

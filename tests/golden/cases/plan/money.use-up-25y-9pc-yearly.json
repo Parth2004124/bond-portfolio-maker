@@ -1,0 +1,22 @@
+{
+  "id": "money.use-up-25y-9pc-yearly",
+  "module": "plan/solve",
+  "inputs": {
+    "direction": "capital",
+    "monthly": 30000,
+    "years": 25,
+    "yield": 0.09,
+    "keep": false,
+    "tax": false,
+    "timing": "year-end"
+  },
+  "expected": {
+    "capital": 3536129
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "Annuity of 3,60,000 for 25 year-end payments at 9%",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

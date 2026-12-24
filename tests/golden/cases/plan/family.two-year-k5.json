@@ -1,0 +1,24 @@
+{
+  "id": "family.two-year-k5",
+  "module": "plan/family",
+  "inputs": {
+    "capital": 1000000,
+    "equityShare": 0.5,
+    "equityReturn": 0.1,
+    "safeReturn": 0.08,
+    "yearlyIncome": 100000,
+    "years": 2,
+    "k": 5,
+    "tax": false,
+    "timing": "year-end"
+  },
+  "expected": {
+    "totalAfterYear2": 979000
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "Year 1 sells 60,000 of equity to top the safe part up to 5L",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, R1-06",
+  "status": "waiting"
+}

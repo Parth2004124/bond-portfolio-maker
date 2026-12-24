@@ -1,0 +1,19 @@
+{
+  "id": "solve.gross-for-net-two-roots-R1-01c",
+  "module": "solve/gross-for-net",
+  "inputs": {
+    "taxYear": "2026-27",
+    "regime": "new",
+    "ageBand": "below60",
+    "targetNet": 1200000
+  },
+  "expected": {
+    "gross": 1200000
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "Tax nil at 12L. 12,73,934 also nets 12L inside the relief zone and must not be returned",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, R1-01c",
+  "status": "waiting"
+}

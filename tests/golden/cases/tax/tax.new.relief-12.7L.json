@@ -1,0 +1,22 @@
+{
+  "id": "tax.new.relief-12.7L",
+  "module": "tax/holder",
+  "inputs": {
+    "taxYear": "2026-27",
+    "kind": "individual",
+    "regime": "new",
+    "ageBand": "below60",
+    "income": {
+      "slabOther": 1270000
+    }
+  },
+  "expected": {
+    "tax": 72800
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "Excess 70,000 below slab 70,500; x 1.04",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, from dossier Module 1",
+  "status": "waiting"
+}

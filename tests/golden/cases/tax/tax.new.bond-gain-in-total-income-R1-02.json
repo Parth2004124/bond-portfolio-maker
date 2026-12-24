@@ -1,0 +1,23 @@
+{
+  "id": "tax.new.bond-gain-in-total-income-R1-02",
+  "module": "tax/holder",
+  "inputs": {
+    "taxYear": "2026-27",
+    "kind": "individual",
+    "regime": "new",
+    "ageBand": "below60",
+    "income": {
+      "slabOther": 1100000,
+      "bondLTCG": 200000
+    }
+  },
+  "expected": {
+    "tax": 78000
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "Total income 13L > 12L, no rebate: slab 50,000 + 12.5% of 2L (no 1.25L exemption for bonds) = 75,000 x 1.04",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, fault round 1 (R1-02)",
+  "status": "waiting"
+}

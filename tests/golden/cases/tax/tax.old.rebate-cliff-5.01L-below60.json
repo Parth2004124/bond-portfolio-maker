@@ -1,0 +1,22 @@
+{
+  "id": "tax.old.rebate-cliff-5.01L-below60",
+  "module": "tax/holder",
+  "inputs": {
+    "taxYear": "2026-27",
+    "kind": "individual",
+    "regime": "old",
+    "ageBand": "below60",
+    "income": {
+      "slabOther": 501000
+    }
+  },
+  "expected": {
+    "tax": 13208
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "12,500 + 200 above the rebate limit; no marginal relief; x 1.04",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

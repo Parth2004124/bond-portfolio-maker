@@ -1,0 +1,22 @@
+{
+  "id": "tax.huf.new-no-rebate-12L",
+  "module": "tax/holder",
+  "inputs": {
+    "taxYear": "2026-27",
+    "kind": "huf",
+    "regime": "new",
+    "ageBand": "below60",
+    "income": {
+      "slabOther": 1200000
+    }
+  },
+  "expected": {
+    "tax": 62400
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "20,000 + 40,000; no rebate for an HUF; x 1.04",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

@@ -1,0 +1,17 @@
+{
+  "id": "tax.age.born-2-apr-1967",
+  "module": "tax/age",
+  "inputs": {
+    "dob": "1967-04-02",
+    "taxYear": "2026-27"
+  },
+  "expected": {
+    "ageBand": "below60"
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "Reaches 60 on 1 Apr 2027, in tax year 2027-28",
+  "workedBy": "hand, by the app builder; for the fault-finder to re-work",
+  "source": "app builder, the other side of the 1 April rule",
+  "status": "waiting"
+}

@@ -1,0 +1,4 @@
+{
+  "note": "Every figure the planner uses, with its kind and source. Entries are added by the pull request that first uses them; see docs/engine/core/provenance.mjs for the rules each entry must meet.",
+  "entries": []
+}

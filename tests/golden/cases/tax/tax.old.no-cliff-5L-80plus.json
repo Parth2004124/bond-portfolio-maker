@@ -1,0 +1,22 @@
+{
+  "id": "tax.old.no-cliff-5L-80plus",
+  "module": "tax/holder",
+  "inputs": {
+    "taxYear": "2026-27",
+    "kind": "individual",
+    "regime": "old",
+    "ageBand": "80plus",
+    "income": {
+      "slabOther": 500000
+    }
+  },
+  "expected": {
+    "tax": 0
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "Exemption 5L, so nil before the rebate",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}
