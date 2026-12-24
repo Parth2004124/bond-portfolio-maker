@@ -783,6 +783,36 @@
       }
     },
     {
+      "id": "picker.huf-exchange-bid",
+      "label": "An HUF buys T-bills and G-secs by an exchange bid",
+      "value": {
+        "minFace": 10000,
+        "maxFacePerSecurity": 20000000,
+        "holdToMaturity": true
+      },
+      "unit": "rupees of face per security",
+      "kind": "default",
+      "reason": "RBI Retail Direct is for individuals, so an HUF bids non-competitively through an exchange (NSE goBID, BSE or a broker) from its own demat account at the auction's average price; Parth chose to allow this in version 1. A broker's check comes first, its charges weren't researched, and selling before maturity isn't confirmed for an HUF, so such a line is held to maturity",
+      "source": {
+        "title": "Research dossier, module 14, the HUF's route to G-secs, T-bills and SDLs; Parth's decision on fault-finder point P9-04",
+        "url": "https://claude.ai/artifact/Kn2Sy8Q7DqgVAr8odYVWxU",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.needs-margin",
+      "label": "Margin on each dated need given to the picker",
+      "value": 0.0025,
+      "unit": "share of each need",
+      "kind": "default",
+      "reason": "The picker takes tax at each holder's top rate on each flow's date and grows cash at the reinvestment rate after that tax, while the projection works the tax a year at a time; with whole lots the two can be a few hundred rupees apart on the tightest dates, so a plan the picker passes could run short by that much. A quarter of a percent covers the gaps found; the monthly check still decides whether the plan works",
+      "source": {
+        "title": "Application plan, step 7b, after fault-finder point P9-03",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
       "id": "feeds.jump-limits",
       "label": "Largest move a refreshed figure may make and still publish itself",
       "value": {
