@@ -22,3 +22,10 @@ section.step p.lead { margin: 0 0 8px; color: var(--muted); font-size: .9rem; }
 .based summary { cursor: pointer; }
 .based li { margin: 2px 0; }
 ul.reasons { margin: 4px 0 0; padding-left: 18px; font-size: .82rem; color: #4a4f57; }
+.report .printable { font: 1rem/1.55 var(--serif); }
+@media print {
+  header.top, nav.steps, .banner, footer.foot, #s-start, #s-family, #s-goal, #s-protect, #s-whose, #s-plan, #s-stress, #s-assumptions, #printReport { display: none !important; }
+  .steps-layout { display: block; padding: 0; }
+  .panel { border: 0; padding: 0; }
+  body { background: #fff; }
+}

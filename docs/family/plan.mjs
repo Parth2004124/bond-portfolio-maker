@@ -112,8 +112,11 @@ export function summarise(plan, spec) {
     years.push({ year: y + 1, to: last.date, income: r.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.income, 0), tax: r.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.tax, 0),
       cash: last.cash, equity: last.equity ?? 0 });
   }
+  // tax per holder per tax year, with the regime chosen and whether the nil-tax declaration can be given
+  const taxByHolder = Object.entries(plan.run?.taxByHolderYear ?? {}).flatMap(([holder, byKey]) =>
+    Object.values(/** @type {Record<string, any>} */ (byKey)).map((t, i) => ({ holder, taxYear: t.taxYear, added: t.added, regime: t.regime, nil: t.nilDeclaration, tds: t.tds, first: i === 0 })));
   return {
-    ok: plan.ok, capital: plan.capital, lines, years, warnings: plan.warnings ?? [],
+    ok: plan.ok, capital: plan.capital, lines, years, warnings: plan.warnings ?? [], taxByHolder,
     buy: holdings.map((/** @type {any} */ h) => ({ id: h.id, holder: h.holder, issuer: h.issuer, kind: h.kind, lots: h.lots, amount: h.amount, ...(h.note ? { note: h.note } : {}) })),
     excluded: plan.pick?.excluded ?? [], firstShortfall: plan.run?.firstShortfall ?? null,
     quarterlyNote: null,
