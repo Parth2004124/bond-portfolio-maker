@@ -1,4 +1,7 @@
-"""SBI's retail term deposit rates: the senior citizens' rate for 5 to 10 years (blueprint, Data feeds).
+"""Off in live runs: SBI's terms need written approval before its content is shown (registry
+feeds.site-terms, 24 Dec 2026). Kept, with its tests, for the day Parth decides.
+
+SBI's retail term deposit rates: the senior citizens' rate for 5 to 10 years (blueprint, Data feeds).
 
 The table is read by its header names (fault F-10: SBI's cells hold bare numbers such as 7.05*). The
 column is the senior citizens' rate in force: a column headed "revised" and "senior" if the page has one,

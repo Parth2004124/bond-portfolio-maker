@@ -852,6 +852,26 @@
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       }
+    },
+    {
+      "id": "feeds.site-terms",
+      "label": "What each fetched site's terms allow",
+      "value": {
+        "AMFI NAV file": "a once-a-day private fetch fits",
+        "mfapi.in": "a once-a-day private fetch fits",
+        "SBI FD rates": "off: written approval needed before its content is shown",
+        "Indian Bank small savings rates": "off: written approval needed before its content is shown",
+        "corporate bond offers": "by hand: no platform offers a public API",
+        "Wint Wealth": "never read"
+      },
+      "unit": "by site",
+      "kind": "default",
+      "reason": "Read before the first live run (fault-finder F10-02). The family page is public, so a site whose terms need approval before display is not fetched; its figures go in by hand from a source that may be shown, until Parth decides",
+      "source": {
+        "title": "Terms check for the data feeds (24 Dec 2026)",
+        "url": "https://claude.ai/artifact/49X4XAqrgSm8Ut7Yu8z6oi",
+        "checked": "2026-12-24"
+      }
     }
   ]
 }

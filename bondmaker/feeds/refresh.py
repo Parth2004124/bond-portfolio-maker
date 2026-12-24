@@ -19,8 +19,8 @@ import sys
 from datetime import date
 from typing import Callable
 
-from . import amfi, byhand, sbi, scss
-from .core import FeedError, Record, fetch, ist_now
+from . import amfi, byhand
+from .core import FeedError, Record, fetch, ist_now  # noqa: F401
 
 # jump limits since the last publish (decision 7): ("abs", points as a fraction), ("rel", share), ("any",) for
 # every change held; a figure missing here never publishes itself
@@ -94,7 +94,7 @@ def summary(result: dict) -> str:
 
 
 def live_feeds(root: str) -> dict[str, Callable[[str], list[Record]]]:
-    """The feeds a real run reads: two automatic pages, AMFI's file with its history, and the by-hand files."""
+    """The feeds a real run reads: AMFI's file with its history from mfapi.in, and the by-hand files."""
     def file(kind: str):
         return lambda now: [byhand.read(kind, open(os.path.join(root, "docs", "data", "feeds", "by-hand", f"{kind}.json"), encoding="utf-8").read(), now)]
 
@@ -107,9 +107,11 @@ def live_feeds(root: str) -> dict[str, Callable[[str], list[Record]]]:
         return [amfi.equity_return(main, second, navall, UTI, end, now),
                 Record(id="nav.uti-nifty50", value=nav, unit="rupees per unit", source_url=amfi.AMFI_URL, tier="regulator", as_of=day, fetched_at=now,
                        method="read", label="UTI Nifty 50 Index Fund NAV (AMFI)", checks=["AMFI's own file"])]
+    # SBI's and Indian Bank's pages stay off: their terms need written approval before their content is
+    # shown, and the family page is public (registry feeds.site-terms). Their readers and tests are kept for
+    # the day Parth decides; FD rates go in by hand with the offers, and the SCSS rate is a by-hand file.
     return {
-        "SBI FD rates": lambda now: [sbi.parse(fetch(sbi.URL).decode("utf-8", "replace"), now)],
-        "SCSS rate": lambda now: [scss.parse(fetch(scss.URL).decode("utf-8", "replace"), now)],
+        "SCSS rate (by hand)": file("scss-rate"),
         "Nifty 50 fund NAVs": nifty,
         "G-sec curve (by hand)": file("gsec-curve"),
         "CPI (by hand)": file("cpi"),

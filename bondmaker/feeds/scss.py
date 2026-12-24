@@ -1,4 +1,7 @@
-"""The SCSS rate for the quarter, from Indian Bank's page of small savings rates, which quotes the
+"""Off in live runs: Indian Bank's terms need written approval before its content is shown (registry
+feeds.site-terms, 24 Dec 2026); the SCSS rate is a by-hand file meanwhile. Kept, with its tests.
+
+The SCSS rate for the quarter, from Indian Bank's page of small savings rates, which quotes the
 Government of India memorandum. Any change to the rate is held for Parth until the Finance Ministry
 notice itself is read (blueprint, Data feeds)."""
 from __future__ import annotations

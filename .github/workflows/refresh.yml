@@ -47,46 +47,11 @@ jobs:
         id: feeds
         run: python -m bondmaker.feeds.refresh
 
-      - name: Commit the new data
-        id: commit
+      - name: Publish a clean run on main, or stage it for Parth's merge
+        # bondmaker/feeds/publish.py: guards (a) and (b), a rebase only with both guards run again, and the
+        # state file recorded on main after a run that isn't published, so the two-failures stop can fire
         run: |
           git config user.name "data-refresh"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
-          git commit -m "Data refresh $(TZ=Asia/Kolkata date +%F) (run ${{ github.run_id }})"
-          echo "changed=true" >> "$GITHUB_OUTPUT"
-
-      - name: Guard (a) - only data paths changed
-        id: paths
-        if: steps.commit.outputs.changed == 'true'
-        run: |
-          ok=true
-          for f in $(git diff --name-only HEAD~1 HEAD); do
-            case " $DATA_PATHS " in *" $f "*) ;; *) echo "Changed outside the data paths: $f"; ok=false ;; esac
-          done
-          echo "ok=$ok" >> "$GITHUB_OUTPUT"
-
-      - name: Guard (b) - the tests pass on this commit
-        id: tests
-        if: steps.commit.outputs.changed == 'true'
-        run: |
-          npm test && python -m pytest -q tests/test_feeds.py tests/test_planner.py && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
-
-      - name: Publish a clean run on main
-        if: steps.commit.outputs.changed == 'true' && steps.feeds.outputs.clean == 'true' && steps.paths.outputs.ok == 'true' && steps.tests.outputs.ok == 'true'
-        run: |
-          # fast-forward only; if main moved during the run, rebase once and retry (fault F-13)
-          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
-          echo "Published on main: $(git rev-parse HEAD). To undo it, revert that commit." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Otherwise, stage it for Parth's merge
-        if: steps.commit.outputs.changed == 'true' && !(steps.feeds.outputs.clean == 'true' && steps.paths.outputs.ok == 'true' && steps.tests.outputs.ok == 'true')
-        run: |
-          branch="data-refresh/$(TZ=Asia/Kolkata date +%F)-${{ github.run_id }}"
-          git push origin "HEAD:refs/heads/$branch"
-          {
-            echo "Not published. Staged on $branch."
-            echo "Clean: ${{ steps.feeds.outputs.clean }}; data paths only: ${{ steps.paths.outputs.ok }}; tests: ${{ steps.tests.outputs.ok }}."
-            echo "Open a pull request to merge it: ${{ github.server_url }}/${{ github.repository }}/compare/main...$branch"
-          } >> "$GITHUB_STEP_SUMMARY"
+          python -m bondmaker.feeds.publish --clean "${{ steps.feeds.outputs.clean }}" --run-id "${{ github.run_id }}" \
+            --day "$(TZ=Asia/Kolkata date +%F)" --tests "npm test" --tests "python -m pytest -q tests/test_feeds.py tests/test_planner.py"

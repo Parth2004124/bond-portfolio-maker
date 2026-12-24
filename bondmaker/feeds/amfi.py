@@ -93,12 +93,37 @@ def equity_return(main: list[tuple[str, float]], second: list[tuple[str, float]]
     if abs(r1 - r2) > tolerance:
         raise FeedError(f"the two Nifty 50 funds' {years}-year returns differ by {abs(r1 - r2) * 100:.2f} points")
     amfi_nav, amfi_day = navall[main_code]
-    mirror = dict(main).get(amfi_day)
-    if mirror is None or abs(mirror - amfi_nav) > 1e-4 * amfi_nav:
+    hist = dict(main)
+    mirror = hist.get(amfi_day)
+    check = "mirror NAV matches AMFI's file"
+    if mirror is None:
+        # the mirror may run a business day behind AMFI (fault-finder F10-04): its latest NAV must then be
+        # from the business day before AMFI's date, allowing one market holiday, and within a day's move
+        latest = max(d for d in hist if d < amfi_day) if any(d < amfi_day for d in hist) else None
+        if latest is None or latest < previous_weekday(amfi_day, 2):
+            raise FeedError(f"the mirror has no NAV on {amfi_day} and its latest ({latest}) is more than a business day behind AMFI's")
+        if abs(hist[latest] - amfi_nav) > MIRROR_DAY_MOVE * amfi_nav:
+            raise FeedError(f"the mirror's NAV on {latest} ({hist[latest]}) is more than {MIRROR_DAY_MOVE:.0%} from AMFI's on {amfi_day} ({amfi_nav})")
+        check = f"mirror a business day behind AMFI ({latest}), its NAV within {MIRROR_DAY_MOVE:.0%} of AMFI's"
+    elif abs(mirror - amfi_nav) > 1e-4 * amfi_nav:
         raise FeedError(f"the mirror's NAV on {amfi_day} ({mirror}) doesn't match AMFI's ({amfi_nav})")
     return Record(id="equity.return", value=r1, unit="a year, effective, after fund costs", source_url=MFAPI_URL.format(code=main_code), tier="secondary",
                   as_of=end, fetched_at=fetched_at, method="computed", label=f"Nifty 50 index fund, {years}-year return from NAVs",
-                  checks=[f"second fund within {tolerance * 100} point ({r2 * 100:.2f}%)", "mirror NAV matches AMFI's file"])
+                  checks=[f"second fund within {tolerance * 100} point ({r2 * 100:.2f}%)", check])
+
+
+# how far a Nifty 50 fund's NAV may move in a day for the lagging mirror's check
+MIRROR_DAY_MOVE = 0.05
+
+
+def previous_weekday(day: str, n: int = 1) -> str:
+    """The date n weekdays before `day` (ISO)."""
+    d = date.fromisoformat(day)
+    while n:
+        d -= timedelta(days=1)
+        if d.weekday() < 5:
+            n -= 1
+    return d.isoformat()
 
 
 def month_end_before(today: date) -> str:

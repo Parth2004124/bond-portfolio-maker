@@ -1,6 +1,6 @@
 """Feeds entered by hand into files in the repo (blueprint, Data feeds): the G-sec curve from CCIL
-(whose terms bar automated collection), CPI from MoSPI, and RBI auction results until their reader is
-built. Each file is checked by the same rules as an automatic feed."""
+(whose terms bar automated collection), CPI from MoSPI, the SCSS rate while Indian Bank's page is off
+(registry feeds.site-terms), and RBI auction results until their reader is built. Each file is checked by the same rules as an automatic feed."""
 from __future__ import annotations
 
 import json
@@ -12,6 +12,8 @@ SPECS = {
     "gsec-curve": {"id": "gsec.10y", "unit": "a year, half-yearly", "tier": "exchange", "range": (0.02, 0.15),
                    "label": "10-year G-sec yield (CCIL, by hand)"},
     "cpi": {"id": "cpi.yoy", "unit": "a year", "tier": "regulator", "range": (-0.05, 0.25), "label": "CPI inflation (MoSPI, by hand)"},
+    # by hand while Indian Bank's page stays off: its terms need written approval before its content is shown
+    "scss-rate": {"id": "scss.rate", "unit": "a year, paid quarterly", "tier": "secondary", "range": (0.04, 0.12), "label": "SCSS rate for the quarter (by hand)"},
 }
 
 
