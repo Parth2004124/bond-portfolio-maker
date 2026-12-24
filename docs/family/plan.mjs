@@ -1,8 +1,9 @@
 // @ts-check
 // The plan and what could go wrong (application plan, steps 6 and 7): the case and the family's own offer
 // list turned into the engine's family spec, solved, and summed for the page. No page code here.
-import { familySolve, stress, protection, dates } from "../engine/index.mjs";
+import { familySolve, stress, protection, dates, plan as projection } from "../engine/index.mjs";
 import { holderOf } from "./screens.mjs";
+import { day } from "./format.mjs";
 
 /** @typedef {import("./case.mjs").Case} Case @typedef {import("./case.mjs").Person} Person */
 /** @typedef {"parents" | "self" | "huf"} Route */
@@ -112,8 +113,11 @@ export function summarise(plan, spec) {
     years.push({ year: y + 1, to: last.date, income: r.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.income, 0), tax: r.reduce((/** @type {number} */ s, /** @type {any} */ x) => s + x.tax, 0),
       cash: last.cash, equity: last.equity ?? 0 });
   }
+  // tax per holder per tax year, with the regime chosen and whether the nil-tax declaration can be given
+  const taxByHolder = Object.entries(plan.run?.taxByHolderYear ?? {}).flatMap(([holder, byKey]) =>
+    Object.values(/** @type {Record<string, any>} */ (byKey)).map((t, i) => ({ holder, taxYear: t.taxYear, added: t.added, regime: t.regime, nil: t.nilDeclaration, tds: t.tds, first: i === 0 })));
   return {
-    ok: plan.ok, capital: plan.capital, lines, years, warnings: plan.warnings ?? [],
+    ok: plan.ok, capital: plan.capital, lines, years, warnings: plan.warnings ?? [], taxByHolder,
     buy: holdings.map((/** @type {any} */ h) => ({ id: h.id, holder: h.holder, issuer: h.issuer, kind: h.kind, lots: h.lots, amount: h.amount, ...(h.note ? { note: h.note } : {}) })),
     excluded: plan.pick?.excluded ?? [], firstShortfall: plan.run?.firstShortfall ?? null,
     quarterlyNote: null,
@@ -147,12 +151,31 @@ export function incomePossible(spec, highs, capital) {
 }
 
 /**
- * What could go wrong: the blueprint's stress cases run on the plan's projection.
- * @param {any} plan
+ * What could go wrong: the blueprint's stress cases run on the plan's projection, and, when two parents
+ * hold the money, the one-parent case (R1-21): each parent in turn dies at the start of the plan's second
+ * year, the survivor holds everything from then, and the deceased's SCSS is closed and repaid, or continued
+ * by a survivor who holds none of their own and stays within the cap (stress.oneParentFrom).
+ * @param {any} plan @param {{ get: (id: string) => { value: any } }} [reg] @param {Record<string, string>} [names]
  */
-export function stressRows(plan) {
+export function stressRows(plan, reg, names = {}) {
   if (!plan?.projection) return { rows: [], uses: [] };
   const s = stress.stressCases(plan.projection);
-  return { uses: s.uses, rows: s.cases.map((/** @type {any} */ x) => ({ id: x.id, label: x.label, applies: x.applies, ok: x.ok ?? null,
-    margin: x.margin ?? null, firstShortfall: x.firstShortfall?.date ?? x.firstShortfall ?? null, why: x.why ?? null })) };
+  const rows = s.cases.map((/** @type {any} */ x) => ({ id: x.id, label: x.label, applies: x.applies, ok: x.ok ?? null,
+    margin: x.margin ?? null, firstShortfall: x.firstShortfall?.date ?? x.firstShortfall ?? null, why: x.why ?? null }));
+  const uses = [...s.uses];
+  const people = (plan.projection.holders ?? []).filter((/** @type {any} */ h) => h.kind === "individual");
+  if (reg && people.length === 2) {
+    const date = dates.addMonths(plan.projection.start, 12);
+    for (const [dead, alive] of [[people[0], people[1]], [people[1], people[0]]]) {
+      const d = stress.oneParentFrom(plan.projection, { deceased: dead.id, survivor: alive.id, date, survivorMayContinue: true,
+        cap: reg.get("scss.cap").value, savingsRate: reg.get("scss.savings-rate").value, claimDays: reg.get("scss.claim-days").value });
+      const r = projection.project(d.x);
+      const at = rows.findIndex((x) => x.id === "worst");
+      rows.splice(at < 0 ? rows.length : at, 0, { id: `one-parent-${dead.id}`,
+        label: `${names[dead.id] ?? dead.id} dies on ${day(date)}; ${names[alive.id] ?? alive.id} holds everything from then`, applies: true, ok: r.ok,
+        margin: r.final - r.target, firstShortfall: r.firstShortfall ?? null, why: d.notes.join("; ") });
+      uses.push(...d.uses);
+    }
+  } else rows.push({ id: "one-parent", label: "One parent from the second year", applies: false, ok: null, margin: null, firstShortfall: null, why: "the money isn't held by two parents" });
+  return { uses: [...new Set(uses)], rows };
 }

@@ -2,7 +2,7 @@
 // reference case (Rs 50,000 a month, two parents) joins this file with the plan screen (plan step 10).
 import { test, expect } from "@playwright/test";
 
-for (const [name, path] of [["small bond planner", "/docs/index.html"], ["family planner (first version)", "/docs/retire.html"]]) {
+for (const [name, path] of [["small bond planner", "/docs/index.html"], ["old family page address, now a pointer", "/docs/retire.html"]]) {
   test(`${name} opens with no script errors`, async ({ page }) => {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -63,5 +63,21 @@ test("the plan and what could go wrong, from a made-up offer list", async ({ pag
   await expect(page.locator("#planOut")).toContainText("Capital needed:", { timeout: 200_000 });
   await expect(page.locator("#planOut")).toContainText("What to buy now");
   await expect(page.locator("#stressOut")).toContainText("The largest corporate issuer defaults");
+  // the report: the headline, the next steps with the CA points marked, and a print button
+  const report = page.locator("#s-report");
+  await expect(report).toContainText("Capital needed:");
+  await expect(report).toContainText("Give Father their share directly");
+  await expect(report.locator("#printReport")).toBeVisible();
+  // the worst case leads the risks, and the one-parent case is among the stress cases
+  await expect(report.locator("li").first()).toContainText("Worst case, all together");
+  await expect(page.locator("#stressOut")).toContainText("Father dies on");
+  // a changed assumption becomes the family's own figure, and the plan says it has changed
+  const rate = page.locator('[data-ov="plan.reinvest-rate"]');
+  await rate.fill("6.5");
+  await rate.dispatchEvent("change");
+  await expect(page.locator("#s-assumptions tr", { hasText: "Rate money is reinvested" })).toContainText("your figure");
+  await expect(page.locator("#planOut")).toContainText("The case has changed since this plan was worked out");
+  await page.locator('[data-reset="plan.reinvest-rate"]').click();
+  await expect(page.locator("#s-assumptions tr", { hasText: "Rate money is reinvested" })).not.toContainText("your figure");
   expect(errors).toEqual([]);
 });
