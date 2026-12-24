@@ -1,0 +1,22 @@
+{
+  "id": "family.no-equity-equals-fixed-income",
+  "module": "plan/family",
+  "inputs": {
+    "capital": 4000000,
+    "equityShare": 0,
+    "monthly": 30000,
+    "yield": 0.09,
+    "keep": true,
+    "tax": false,
+    "timing": "year-end"
+  },
+  "expected": {
+    "capital": 4000000
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "Same as the first money case",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

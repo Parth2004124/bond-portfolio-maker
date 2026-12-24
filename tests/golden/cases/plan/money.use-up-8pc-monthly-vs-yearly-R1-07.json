@@ -1,0 +1,22 @@
+{
+  "id": "money.use-up-8pc-monthly-vs-yearly-R1-07",
+  "module": "plan/solve",
+  "inputs": {
+    "direction": "capital",
+    "monthly": 50000,
+    "years": 25,
+    "yield": 0.08,
+    "keep": false,
+    "tax": false,
+    "timing": "month-end"
+  },
+  "expected": {
+    "capital": 6636448
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "Monthly annuity; the year-end model gives 64,04,866, 3.6% less",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, R1-07",
+  "status": "waiting"
+}

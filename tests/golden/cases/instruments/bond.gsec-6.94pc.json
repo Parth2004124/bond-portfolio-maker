@@ -1,0 +1,20 @@
+{
+  "id": "bond.gsec-6.94pc",
+  "module": "instruments/bond",
+  "inputs": {
+    "kind": "gsec",
+    "face": 100000,
+    "coupon": 0.0694,
+    "frequency": "semiannual"
+  },
+  "expected": {
+    "couponEach": 3470,
+    "expectedCreditLoss": 0
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "Coupon / 2 x face; no expected credit loss",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

@@ -1,0 +1,26 @@
+{
+  "id": "family.no-sale-down-year",
+  "module": "plan/family",
+  "inputs": {
+    "capital": 1000000,
+    "equityShare": 0.5,
+    "equityReturns": [
+      -0.2
+    ],
+    "safeReturn": 0.08,
+    "yearlyIncome": 100000,
+    "years": 1,
+    "k": 5,
+    "tax": false,
+    "timing": "year-end"
+  },
+  "expected": {
+    "equitySoldYear1": 0
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "Equity fell, the safe part still covers the year, so nothing is sold",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

@@ -1,0 +1,18 @@
+{
+  "id": "tax.age.born-15-feb-1967",
+  "module": "tax/age",
+  "inputs": {
+    "dob": "1967-02-15",
+    "taxYear": "2026-27"
+  },
+  "expected": {
+    "ageBand": "60to79",
+    "scssEligibleFrom": "2027-02-15"
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "Reaches 60 on 14 Feb 2027 (the day before the birthday), inside tax year 2026-27",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, required behaviour 10",
+  "status": "waiting"
+}

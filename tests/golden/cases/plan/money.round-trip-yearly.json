@@ -1,0 +1,21 @@
+{
+  "id": "money.round-trip-yearly",
+  "module": "plan/round-trip",
+  "inputs": {
+    "monthly": 30000,
+    "years": 25,
+    "yield": 0.09,
+    "keep": false,
+    "tax": false,
+    "timing": "year-end"
+  },
+  "expected": {
+    "monthly": 30000
+  },
+  "tolerance": 2,
+  "rounded": false,
+  "working": "Income from the capital needed for 30,000 a month",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

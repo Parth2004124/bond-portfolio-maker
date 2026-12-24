@@ -1,0 +1,30 @@
+{
+  "id": "money.keep-10k",
+  "module": "plan/income",
+  "inputs": {
+    "direction": "income",
+    "capital": 10000,
+    "yield": 0.09,
+    "keep": true,
+    "tax": true,
+    "holders": [
+      {
+        "ageBand": "below60",
+        "otherIncome": 0
+      }
+    ],
+    "timing": "year-end"
+  },
+  "expected": {
+    "monthly": {
+      "min": 0,
+      "max": 100
+    }
+  },
+  "tolerance": 0,
+  "rounded": false,
+  "working": "Stays finite and small",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

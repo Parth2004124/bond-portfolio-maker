@@ -1,0 +1,27 @@
+{
+  "id": "scss.cap-two-parents-90L",
+  "module": "plan/allocate",
+  "inputs": {
+    "capital": 9000000,
+    "holders": [
+      {
+        "ageBand": "60to79",
+        "share": 0.5
+      },
+      {
+        "ageBand": "60to79",
+        "share": 0.5
+      }
+    ],
+    "useScss": true
+  },
+  "expected": {
+    "scss": 6000000
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "30L cap each",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

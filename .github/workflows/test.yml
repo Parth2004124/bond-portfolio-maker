@@ -1,0 +1,66 @@
+name: Tests
+
+# Runs on every pull request and on main. Development tools only; nothing here is shipped to the site.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Engine tests, coverage and types
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Unit, golden and property tests, with the 95% line coverage gate on the engine
+        run: npm run coverage
+      - name: Type check (JSDoc types in the engine)
+        run: npm run typecheck
+      - name: First-version checks (kept until their modules are rebuilt)
+        run: npm run test:legacy
+      - name: List changed hand-worked cases
+        if: github.event_name == 'pull_request'
+        run: npm run golden-diff -- origin/${{ github.base_ref }}
+
+  python:
+    name: Python picker tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install scipy numpy pandas openpyxl pytest
+      - run: python -m pytest -q tests/test_planner.py
+
+  browser:
+    name: Browser smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+        env:
+          CI: "1"

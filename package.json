@@ -1,0 +1,22 @@
+{
+  "name": "family-investment-planner",
+  "private": true,
+  "type": "module",
+  "description": "Calculation engine and tests for the family investment planner. Development tools only; nothing here is shipped to the site.",
+  "scripts": {
+    "test": "node --test --test-reporter=spec \"tests/unit/**/*.test.mjs\" \"tests/golden/*.test.mjs\" \"tests/property/**/*.test.mjs\"",
+    "coverage": "node --test --experimental-test-coverage --test-coverage-include=\"docs/engine/**\" --test-coverage-lines=95 \"tests/unit/**/*.test.mjs\" \"tests/golden/*.test.mjs\" \"tests/property/**/*.test.mjs\"",
+    "test:legacy": "node tests/check_math.mjs",
+    "typecheck": "tsc -p tsconfig.json",
+    "e2e": "playwright test -c tests/e2e/playwright.config.mjs",
+    "golden-diff": "node tests/tools/golden-diff.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "fast-check": "^5.0.1",
+    "typescript": "^7.1.2"
+  }
+}

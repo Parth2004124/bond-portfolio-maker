@@ -1,0 +1,22 @@
+{
+  "id": "bond.annual-9pc-3y-par",
+  "module": "instruments/bond",
+  "inputs": {
+    "face": 100000,
+    "coupon": 0.09,
+    "frequency": "annual",
+    "issue": "2026-12-24",
+    "maturity": "2029-12-24",
+    "price": 100000
+  },
+  "expected": {
+    "totalInterest": 27000,
+    "principalYear": 3
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "9,000 on each anniversary; principal with the third",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

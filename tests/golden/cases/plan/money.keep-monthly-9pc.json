@@ -1,0 +1,21 @@
+{
+  "id": "money.keep-monthly-9pc",
+  "module": "plan/solve",
+  "inputs": {
+    "direction": "capital",
+    "monthly": 30000,
+    "yield": 0.09,
+    "keep": true,
+    "tax": false,
+    "timing": "month-end"
+  },
+  "expected": {
+    "capital": 4162433
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "30,000 / (1.09^(1/12) - 1)",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}

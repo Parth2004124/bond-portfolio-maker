@@ -1,0 +1,21 @@
+{
+  "id": "bond.zero-coupon-duration",
+  "module": "instruments/bond",
+  "inputs": {
+    "face": 100000,
+    "coupon": 0,
+    "frequency": "maturity",
+    "settle": "2026-12-24",
+    "maturity": "2031-12-24",
+    "yield": 0.08
+  },
+  "expected": {
+    "macaulayYears": 5
+  },
+  "tolerance": 0.01,
+  "rounded": false,
+  "working": "A zero-coupon bond's duration equals its time to maturity",
+  "workedBy": "hand, from the slab tables (blueprint)",
+  "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
+  "status": "waiting"
+}
