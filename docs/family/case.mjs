@@ -7,7 +7,8 @@ export const VERSION = 1;
 export const STORE_KEY = "family-planner-case-v1";
 
 /**
- * @typedef {{ salaryOrPension?: number, slabOther?: number, seniorDepositInterest?: number }} OtherIncome
+ * @typedef {{ salaryOrPension?: number, slabOther?: number, seniorDepositInterest?: number, rent?: number }} OtherIncome
+ *   rent: rent received in the year, after municipal taxes; taxed after the 30% standard deduction
  * @typedef {{ id: string, label: string, role: "father" | "mother" | "self", dob: string, otherIncome: OtherIncome, oldRegimeDeductions?: number }} Person
  * @typedef {object} Case
  * @property {number} version
@@ -18,7 +19,14 @@ export const STORE_KEY = "family-planner-case-v1";
  * @property {{ monthly: number, capital: number, years: number, keep: boolean, growth: number, frequency: "monthly" | "quarterly" }} goal
  * @property {{ months: number, monthlyExpenses: number, yearlySupport: number, supportYears: number, loans: number, setAside: number,
  *   existingCover: number, shareToOthers: number, yearsToRetirement: number, healthPremium: number, healthRenewal: string }} protect
+ * @property {string[]} defaults  the fields still at the planner's default; a field leaves the list when it is changed
  */
+
+/** Fields a new case fills in with the planner's defaults, so the page marks each one (fault-finder P11-01). */
+export const DEFAULT_FIELDS = ["start", "goal.monthly", "goal.years", "goal.growth", "goal.keep", "goal.frequency", "protect.months", "protect.monthlyExpenses",
+  "protect.yearlySupport", "protect.supportYears", "protect.loans", "protect.setAside", "protect.existingCover", "protect.shareToOthers", "protect.yearsToRetirement",
+  "protect.healthPremium", "protect.healthRenewal"];
+export const ROLES = /** @type {const} */ (["father", "mother", "self"]);
 
 /** The first day of the month after `today`. @param {string} today */
 export const nextMonth = (today) => dates.addMonths(`${today.slice(0, 7)}-01`, 1);
@@ -41,6 +49,7 @@ export function defaultCase(today) {
     goal: { monthly: 50000, capital: 0, years: 25, keep: false, growth: 0.04, frequency: "monthly" },
     protect: { months: 6, monthlyExpenses: 50000, yearlySupport: 600000, supportYears: 25, loans: 0, setAside: 0, existingCover: 0,
       shareToOthers: 0.5, yearsToRetirement: 30, healthPremium: 0, healthRenewal: start },
+    defaults: [...DEFAULT_FIELDS],
   };
 }
 
@@ -87,8 +96,28 @@ export function parseCase(text) {
   if (!c || typeof c !== "object" || c.version !== VERSION || !Array.isArray(c.people) || !c.goal || !c.protect || !c.self) {
     return { ok: false, reason: "The file isn't a saved case from this version of the planner" };
   }
-  return { ok: true, case: /** @type {Case} */ (c) };
+  // exactly one row each for father, mother and Parth, each with its own id (fault-finder P11-03)
+  for (const role of ROLES) {
+    const n = c.people.filter((/** @type {any} */ p) => p && p.role === role).length;
+    if (n !== 1) return { ok: false, reason: `The file must have exactly one row for ${role === "self" ? "Parth" : `the ${role}`}; it has ${n}` };
+  }
+  if (c.people.length !== ROLES.length || new Set(c.people.map((/** @type {any} */ p) => p.id)).size !== ROLES.length) {
+    return { ok: false, reason: "The file's family rows aren't the father, the mother and Parth, each once" };
+  }
+  if (!c.people.every((/** @type {any} */ p) => typeof p.id === "string" && typeof p.label === "string" && typeof p.dob === "string" && p.otherIncome && typeof p.otherIncome === "object")) {
+    return { ok: false, reason: "A family row in the file is missing its name, date of birth or other income" };
+  }
+  if (c.defaults !== undefined && !(Array.isArray(c.defaults) && c.defaults.every((/** @type {unknown} */ d) => typeof d === "string"))) {
+    return { ok: false, reason: "The file's list of default figures isn't readable" };
+  }
+  return { ok: true, case: /** @type {Case} */ ({ ...c, defaults: c.defaults ?? [] }) };
 }
+
+/** Marks a field as the family's own figure, no longer the default. @param {Case} c @param {string} path */
+export const touch = (c, path) => { c.defaults = c.defaults.filter((d) => d !== path); };
+
+/** Which of these fields are still at their default. @param {Case} c @param {string[]} paths */
+export const atDefault = (c, paths) => paths.filter((p) => c.defaults.includes(p));
 
 /** The case as a file's text. @param {Case} c */
 export const caseText = (c) => JSON.stringify(c, null, 1) + "\n";

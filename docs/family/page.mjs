@@ -3,7 +3,7 @@
 // and input only: every figure comes from screens.mjs and the engine. The case is kept in this browser
 // (localStorage) and can be saved to a file; nothing is sent anywhere.
 import { createRegistry, tax } from "../engine/index.mjs";
-import { defaultCase, problems, parseCase, caseText, STORE_KEY } from "./case.mjs";
+import { defaultCase, problems, parseCase, caseText, touch, STORE_KEY } from "./case.mjs";
 import { personFacts, protect, whoseName } from "./screens.mjs";
 import { rs, pct, esc, day } from "./format.mjs";
 
@@ -44,12 +44,13 @@ function field(path, label, o = {}) {
   const v = get(path), type = o.type ?? "number";
   const shown = o.pct ? +(100 * (v ?? 0)).toFixed(4) : v ?? "";
   const err = problems(c).find((p) => p.field === path);
-  return `<div><label class="f" for="f-${path}">${esc(label)}${o.hint ? ` <span class="hint">${esc(o.hint)}</span>` : ""}</label>
+  const dflt = c.defaults.includes(path) ? ` ${mark("default")}` : "";
+  return `<div><label class="f" for="f-${path}">${esc(label)}${dflt}${o.hint ? ` <span class="hint">${esc(o.hint)}</span>` : ""}</label>
     <input id="f-${path}" data-k="${path}" type="${type}" ${o.pct ? "data-pct" : ""} ${type === "number" ? `min="0" step="${o.step ?? "any"}" inputmode="decimal"` : ""} value="${esc(shown)}">
     ${err ? `<div class="problem">${esc(err.message)}</div>` : ""}</div>`;
 }
 /** @param {string} path @param {Array<[string, string]>} options */
-const seg = (path, options) => `<div class="seg">${options.map(([v, l]) => `<label><input type="radio" name="${path}" data-k="${path}" value="${v}" ${String(get(path)) === v ? "checked" : ""}>${esc(l)}</label>`).join("")}</div>`;
+const seg = (path, options) => `${c.defaults.includes(path) ? `<div class="hint">${mark("default")}</div>` : ""}<div class="seg">${options.map(([v, l]) => `<label><input type="radio" name="${path}" data-k="${path}" value="${v}" ${String(get(path)) === v ? "checked" : ""}>${esc(l)}</label>`).join("")}</div>`;
 const mark = (/** @type {string} */ kind) => `<span class="mark ${kind === "reading" ? "reading" : kind === "default" ? "default" : "source"}">${{ reading: "Reading, CA to confirm", default: "default", source: "source", input: "your figure" }[kind] ?? kind}</span>`;
 
 /** The line under a result that names what it was based on. @param {string[]} ids */
@@ -74,7 +75,8 @@ function render() {
     ${people.map((p, i) => `<fieldset class="person"><legend>${esc(p.label)}</legend><div class="fields">
       ${field(`people.${i}.dob`, "Date of birth", { type: "date" })}
       ${field(`people.${i}.otherIncome.salaryOrPension`, "Salary or pension a year (₹)", { step: "1000" })}
-      ${field(`people.${i}.otherIncome.slabOther`, "Other interest or rent a year (₹)", { step: "1000" })}
+      ${field(`people.${i}.otherIncome.slabOther`, "Other interest a year (₹)", { step: "1000" })}
+      ${field(`people.${i}.otherIncome.rent`, "Rent received a year (₹)", { step: "1000", hint: "after municipal taxes; 30% is deducted" })}
       ${field(`people.${i}.oldRegimeDeductions`, "Old-regime deductions (₹)", { step: "1000", hint: "if any" })}</div>
       ${dobOk || !bad.some((b) => b.field === `${p.id}.dob`) ? factsLine(p) : ""}</fieldset>`).join("")}
     <fieldset class="person"><legend>An HUF, later</legend>
@@ -84,17 +86,17 @@ function render() {
 
   <section class="step panel" id="s-goal"><h2>3. The goal</h2><div class="fields">
     ${c.direction === "need" ? field("goal.monthly", "Income wanted each month, after tax (₹)", { step: "1000" }) : field("goal.capital", "Capital held (₹)", { step: "10000" })}
-    ${field("start", "Start date", { type: "date", hint: "default: next month" })}
-    ${field("goal.years", "For how many years", { step: "1", hint: "default 25" })}
-    ${field("goal.growth", "Rise each year (%)", { pct: true, step: "0.5", hint: "default 4%, your choice of 23 Dec" })}</div>
+    ${field("start", "Start date", { type: "date", hint: "next month" })}
+    ${field("goal.years", "For how many years", { step: "1" })}
+    ${field("goal.growth", "Rise each year (%)", { pct: true, step: "0.5", hint: "4%, Parth's choice of 23 Dec" })}</div>
     <label class="f">At the end</label>${seg("goal.keep", [["true", "Capital still intact"], ["false", "Capital used up"]])}
     <label class="f">Paid</label>${seg("goal.frequency", [["monthly", "Every month"], ["quarterly", "Every quarter"]])}</section>
 
   <section class="step panel" id="s-protect"><h2>4. Protect first</h2>
     <p class="lead">Set aside before anything is invested.</p><div class="fields">
-    ${field("protect.months", "Emergency fund, months of expenses", { step: "1", hint: "default 6" })}
+    ${field("protect.months", "Emergency fund, months of expenses", { step: "1" })}
     ${field("protect.monthlyExpenses", "Household expenses a month (₹)", { step: "1000" })}</div>
-    <p><b>Emergency fund: ${rs(pr.emergencyFund.amount)}</b>${pr.emergencyFund.left !== undefined && pr.emergencyFund.ok ? `, leaving ${rs(pr.emergencyFund.left)} to invest` : ""}.</p>
+    <p><b>Emergency fund: ${rs(pr.emergencyFund.amount)}</b>${pr.emergencyFund.left !== undefined && pr.emergencyFund.ok ? `, leaving ${rs(pr.emergencyFund.left)} to invest` : ""}.${fromDefaults(pr.defaultsIn.emergencyFund)}</p>
     ${pr.stop ? `<div class="stop">${esc(pr.emergencyFund.reason)}. The plan stops here until the capital is larger or the fund smaller.</div>` : ""}
     <h3>Term cover on Parth's life</h3><div class="fields">
     ${field("protect.yearlySupport", "Support the family needs a year (₹)", { step: "10000" })}
@@ -104,7 +106,7 @@ function render() {
     ${field("protect.existingCover", "Cover already held (₹)", { step: "100000" })}
     ${field("protect.shareToOthers", "Share of salary that goes to the family (%)", { pct: true, step: "5" })}
     ${field("protect.yearsToRetirement", "Years to retirement", { step: "1" })}</div>
-    <p>By the family's needs: <b>${rs(pr.cover.needs)}</b>. ${pr.cover.income !== null ? `By income: <b>${rs(pr.cover.income)}</b>.` : "By income: enter Parth's salary in step 2."}
+    <p>By the family's needs: <b>${rs(pr.cover.needs)}</b>.${fromDefaults(pr.defaultsIn.needs)} ${pr.cover.income !== null ? `By income: <b>${rs(pr.cover.income)}</b>.${fromDefaults(pr.defaultsIn.income)}` : "By income: enter Parth's salary in step 2."}
       Both are today's value at ${pct(reinvest)} a year ${mark("default")}. No premiums are quoted.</p>
     <h3>Health cover for the parents</h3><div class="fields">
     ${field("protect.healthPremium", "Yearly premium (₹)", { step: "1000", hint: "0 if not entered yet" })}
@@ -114,6 +116,15 @@ function render() {
 
   <section class="step panel" id="s-whose"><h2>5. Whose name</h2>
     ${who ? whoseTable(who) : `<p class="empty"><b>Dates of birth first</b>Enter each person's date of birth in step 2 to compare.</p>`}</section>`;
+}
+
+/** A note that a result is built from figures still at the planner's default. @param {string[]} paths */
+function fromDefaults(paths) {
+  if (!paths.length) return "";
+  const names = { "protect.months": "months", "protect.monthlyExpenses": "expenses", "protect.yearlySupport": "support a year", "protect.supportYears": "years of support",
+    "goal.growth": "yearly rise", "protect.loans": "loans", "protect.setAside": "money set aside", "protect.existingCover": "cover held",
+    "protect.shareToOthers": "share of salary", "protect.yearsToRetirement": "years to retirement", "goal.monthly": "income wanted" };
+  return ` <span class="hint">Built from default figures (${paths.map((p) => /** @type {Record<string, string>} */ (names)[p] ?? p).join(", ")}): enter the family's own.</span>`;
 }
 
 /** @param {import("./case.mjs").Person} p */
@@ -126,7 +137,7 @@ function factsLine(p) {
 function whoseTable(w) {
   const cols = w.columns;
   return `<p class="lead">The same ${rs(w.yearly)} a year held three ways, with the tax it adds in ${w.taxYear} under each holder's cheaper regime.
-    It is taken as wholly taxable interest, the most it can be; the plan in the next part splits it by holding and year.</p>
+    It is taken as wholly taxable interest, the most it can be; the plan in the next part splits it by holding and year.${fromDefaults(w.defaultsIn)}</p>
     <div class="scroll"><table class="t"><thead><tr><th>Held by</th><th class="r">Tax a year</th><th>How</th></tr></thead><tbody>
     ${cols.map((col) => `<tr><td><b>${esc(col.label)}</b></td><td class="r num">${col.open && col.tax !== null ? rs(/** @type {number} */ (col.tax)) : "not open yet"}</td><td>${
       col.id === "huf" ? `${esc(col.why ?? "")} ${(col.readings ?? []).length ? mark("reading") : ""}${col.note ? `<div class="hint">${esc(col.note)}</div>` : ""}`
@@ -145,6 +156,7 @@ app.addEventListener("change", (e) => {
   else if (t.type === "number") set(path, t.value === "" ? (path.includes("otherIncome") || path.endsWith("Deductions") ? undefined : 0) : Number(t.value) / ("pct" in t.dataset ? 100 : 1));
   else set(path, t.value || (path === "self.hufFormedOn" ? undefined : ""));
   if (path === "self.married" && !t.checked) delete c.self.hufFormedOn;
+  touch(c, path);
   save();
   const keep = t.id;
   render();

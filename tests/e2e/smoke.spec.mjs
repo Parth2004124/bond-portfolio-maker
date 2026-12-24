@@ -19,6 +19,13 @@ test("the new family page: the first five steps work, keep the case in the brows
   await page.goto("/docs/family/");
   await expect(page.getByText("Draft, not reviewed.")).toBeVisible();
   await expect(page.locator("#s-whose")).toContainText("Dates of birth first");
+  // a figure the page fills in is marked as a default until the family enters its own
+  const expenses = page.locator('label[for="f-protect.monthlyExpenses"]');
+  await expect(expenses).toContainText("default");
+  await expect(page.locator("#s-protect")).toContainText("Built from default figures");
+  await page.locator('[id="f-protect.monthlyExpenses"]').fill("50000");
+  await page.locator('[id="f-protect.monthlyExpenses"]').dispatchEvent("change");
+  await expect(page.locator('label[for="f-protect.monthlyExpenses"]')).not.toContainText("default");
   // made-up dates of birth: two parents over 60, Parth on a salary
   for (const [id, v] of [["people.0.dob", "1958-06-10"], ["people.1.dob", "1962-02-01"], ["people.2.dob", "2004-01-01"]]) {
     await page.locator(`[id="f-${id}"]`).fill(v);

@@ -29,9 +29,19 @@ export function personFacts(p, start) {
   };
 }
 
-/** A person as the tax engine's holder, in a tax year. @param {Person} p @param {string} taxYear */
+/** The 30% standard deduction on rent (registry tax.house-property-deduction). */
+export const RENT_DEDUCTION = 0.3;
+
+/**
+ * A person as the tax engine's holder, in a tax year. Rent is house-property income: 70% of it, after the
+ * 30% standard deduction, joins the slab income (fault-finder P11-02).
+ * @param {Person} p @param {string} taxYear
+ */
 export function holderOf(p, taxYear) {
-  const income = Object.fromEntries(Object.entries(p.otherIncome).filter(([, v]) => (v ?? 0) > 0));
+  const { rent = 0, ...rest } = p.otherIncome;
+  /** @type {Record<string, number>} */
+  const income = Object.fromEntries(Object.entries(rest).filter(([, v]) => (v ?? 0) > 0).map(([k, v]) => [k, /** @type {number} */ (v)]));
+  if (rent > 0) income.slabOther = (income.slabOther ?? 0) + rent * (1 - RENT_DEDUCTION);
   return { kind: /** @type {const} */ ("individual"), ageBand: tax.ageBand(p.dob, taxYear).ageBand, income, oldRegimeDeductions: p.oldRegimeDeductions ?? 0 };
 }
 
@@ -49,7 +59,12 @@ export function protect(c, a) {
   const salary = self?.otherIncome.salaryOrPension ?? 0;
   const income = salary > 0 ? protection.coverByIncome({ income: salary, shareToOthers: pr.shareToOthers, yearsToRetirement: pr.yearsToRetirement, growth: c.goal.growth, discount: a.reinvest }) : null;
   const health = pr.healthPremium > 0 ? protection.healthPremiums({ premium: pr.healthPremium, renewal: pr.healthRenewal, years: Math.min(c.goal.years, 5), rise: c.goal.growth }) : [];
+  // the figures still at the planner's default that each result is built from (fault-finder P11-01)
+  const from = (/** @type {string[]} */ paths) => paths.filter((x) => c.defaults.includes(x));
   return { emergencyFund: ef, stop: !ef.ok, cover: { needs: needs.cover, income: income?.cover ?? null, presentValue: needs.presentValue },
+    defaultsIn: { emergencyFund: from(["protect.months", "protect.monthlyExpenses"]),
+      needs: from(["protect.yearlySupport", "protect.supportYears", "goal.growth", "protect.loans", "protect.setAside", "protect.existingCover"]),
+      income: from(["protect.shareToOthers", "protect.yearsToRetirement", "goal.growth"]) },
     health, uses: ["emergency.months", "plan.reinvest-rate"] };
 }
 
@@ -66,7 +81,7 @@ export function whoseName(c, rules, a) {
   const parents = c.people.filter((p) => p.role !== "self");
   const people = ownershipPeople(c);
   /** @type {Set<string>} */
-  const used = new Set(["plan.reinvest-rate", "ownership.relatives"]);
+  const used = new Set(["plan.reinvest-rate", "ownership.relatives", ...(c.people.some((p) => (p.otherIncome.rent ?? 0) > 0) ? ["tax.house-property-deduction"] : [])]);
   const added = (/** @type {Person} */ p, /** @type {number} */ amount) => {
     const t = tax.addedTax(holderOf(p, ty), { slabOther: amount }, rules);
     for (const u of [...t.withPlan.chosen.uses, ...t.without.chosen.uses]) used.add(u);
@@ -84,7 +99,7 @@ export function whoseName(c, rules, a) {
   const hufTax = huf.formed ? tax.bestRegime({ kind: "huf", income: { slabOther: yearly } }, rules).chosen.tax : null;
   for (const r of huf.readings) used.add(r);
   return {
-    taxYear: ty, yearly,
+    taxYear: ty, yearly, defaultsIn: c.direction === "need" ? c.defaults.filter((x) => x === "goal.monthly") : [],
     /** @type {Column[]} */
     columns: [
       { id: "gift", label: "Each parent, by your gift", open: parents.length > 0, tax: byGift.reduce((s, x) => s + x.tax, 0), holders: byGift },

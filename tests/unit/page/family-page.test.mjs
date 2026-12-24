@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inr, rs, pct, day, esc } from "../../../docs/family/format.mjs";
-import { defaultCase, problems, parseCase, caseText, nextMonth } from "../../../docs/family/case.mjs";
+import { defaultCase, problems, parseCase, caseText, nextMonth, touch, atDefault, DEFAULT_FIELDS } from "../../../docs/family/case.mjs";
 import { personFacts, protect, whoseName, holderOf, ownershipPeople } from "../../../docs/family/screens.mjs";
 import { createRegistry, tax, protection } from "../../../docs/engine/index.mjs";
 import { R26 } from "../../helpers/tax.mjs";
@@ -73,6 +73,32 @@ test("each field's problem is named, and a saved case comes back as it was", () 
   assert.equal(parseCase(JSON.stringify({ version: 1 })).ok, false);
 });
 
+test("a saved file needs exactly one row each for the father, the mother and Parth (P11-03)", () => {
+  const c = filled();
+  const without = (/** @type {string} */ role) => ({ ...c, people: c.people.filter((p) => p.role !== role) });
+  assert.deepEqual(parseCase(JSON.stringify(without("self"))), { ok: false, reason: "The file must have exactly one row for Parth; it has 0" });
+  assert.match(String(/** @type {any} */ (parseCase(JSON.stringify(without("mother")))).reason), /one row for the mother; it has 0/);
+  const twice = { ...c, people: [...c.people, { ...c.people[0], id: "father2" }] };
+  assert.match(String(/** @type {any} */ (parseCase(JSON.stringify(twice))).reason), /one row for the father; it has 2/);
+  const sameId = { ...c, people: c.people.map((p) => ({ ...p, id: "x" })) };
+  assert.match(String(/** @type {any} */ (parseCase(JSON.stringify(sameId))).reason), /each once/);
+  const noDob = { ...c, people: c.people.map((p, i) => (i === 2 ? { ...p, dob: undefined } : p)) };
+  assert.match(String(/** @type {any} */ (parseCase(JSON.stringify(noDob))).reason), /missing its name, date of birth or other income/);
+  assert.match(String(/** @type {any} */ (parseCase(JSON.stringify({ ...c, defaults: "all" }))).reason), /default figures/);
+  // a file saved before the default marks counts every figure as the family's own
+  const { defaults, ...old } = c;
+  const back = parseCase(JSON.stringify(old));
+  assert.ok(back.ok && back.case.defaults.length === 0);
+});
+
+test("every figure the page fills in is marked as a default until it is changed (P11-01)", () => {
+  const c = defaultCase("2026-12-24");
+  assert.deepEqual(c.defaults, DEFAULT_FIELDS);
+  for (const f of ["goal.monthly", "protect.monthlyExpenses", "protect.yearlySupport", "protect.supportYears", "protect.shareToOthers", "protect.yearsToRetirement"]) assert.ok(c.defaults.includes(f), f);
+  touch(c, "goal.monthly");
+  assert.deepEqual(atDefault(c, ["goal.monthly", "goal.years"]), ["goal.years"]);
+});
+
 test("the family screen: tax band, SCSS and the super-senior band follow from the date of birth", () => {
   const c = filled();
   const f = personFacts(c.people[0], c.start);
@@ -88,6 +114,17 @@ test("the family screen: tax band, SCSS and the super-senior band follow from th
   assert.deepEqual(holderOf(c.people[2], "2026-27"), { kind: "individual", ageBand: "below60", income: { salaryOrPension: 1100000 }, oldRegimeDeductions: 0 });
 });
 
+test("rent is house-property income: 70% of it is taxed, after the 30% standard deduction (P11-02)", () => {
+  const c = filled();
+  c.people[0].otherIncome = { rent: 100000, slabOther: 20000 };
+  assert.deepEqual(holderOf(c.people[0], "2026-27").income, { slabOther: 90000 });
+  c.people[1].otherIncome = { rent: 100000 };
+  assert.deepEqual(holderOf(c.people[1], "2026-27").income, { slabOther: 70000 });
+  const w = whoseName(c, R26, A);
+  assert.ok(w.uses.includes("tax.house-property-deduction") && REG.get("tax.house-property-deduction").kind === "reading");
+  assert.ok(!whoseName(filled(), R26, A).uses.includes("tax.house-property-deduction"));
+});
+
 test("protect first: the emergency fund, term cover by both methods, the health premium as a yearly cost", () => {
   const c = filled();
   const p = protect(c, A);
@@ -98,6 +135,12 @@ test("protect first: the emergency fund, term cover by both methods, the health 
   assert.equal(p.cover.income, protection.coverByIncome({ income: 1100000, shareToOthers: 0.5, yearsToRetirement: 30, growth: 0.04, discount: A.reinvest }).cover);
   assert.deepEqual(p.health, []);
   for (const u of p.uses) assert.ok(REG.has(u), u);
+  // each result names the default figures it is built from, until the family's own are entered (P11-01)
+  assert.deepEqual(p.defaultsIn.emergencyFund, ["protect.months", "protect.monthlyExpenses"]);
+  assert.ok(p.defaultsIn.needs.includes("protect.yearlySupport") && p.defaultsIn.income.includes("protect.shareToOthers"));
+  const own = filled();
+  for (const f of DEFAULT_FIELDS) touch(own, f);
+  assert.deepEqual(protect(own, A).defaultsIn, { emergencyFund: [], needs: [], income: [] });
   // capital held smaller than the fund: the plan stops here
   const small = protect(filled({ direction: "have", goal: { ...c.goal, capital: 200000 } }), A);
   assert.equal(small.stop, true);
@@ -118,6 +161,7 @@ test("whose name: the parents by gift, Parth, and the HUF not open yet, with the
   const w = whoseName(filled(), R26, A);
   assert.equal(w.taxYear, "2026-27");
   assert.equal(w.yearly, 600000);
+  assert.deepEqual(w.defaultsIn, ["goal.monthly"]);
   const [gift, self, huf] = w.columns;
   // Rs 3 lakh each to two parents over 60 with nothing else: within the new regime's rebate, no tax
   assert.equal(gift.tax, 0);

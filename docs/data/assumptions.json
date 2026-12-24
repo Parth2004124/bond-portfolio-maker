@@ -885,6 +885,18 @@
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       }
+    },
+    {
+      "id": "tax.house-property-deduction",
+      "label": "Standard deduction on rent received",
+      "value": 0.3,
+      "unit": "share of the annual value, after municipal taxes",
+      "kind": "reading",
+      "caPoint": true,
+      "reason": "Rent is income from house property, taxed on its annual value less municipal taxes, after a 30% standard deduction (section 24(a) of the 1961 Act). The page takes the rent entered, after municipal taxes, as the annual value; the section of the Income-tax Act, 2025 that carries it has not been read here, so a CA should confirm. Interest on a loan for the property is not deducted",
+      "source": {
+        "title": "Fault-finder point P11-02 on PR #11 (24 Dec 2026), citing the 30% standard deduction of section 24(a) of the Income-tax Act, 1961; the Act's text was not read here"
+      }
     }
   ]
 }
