@@ -2,7 +2,7 @@
 // plan step that builds it; until then its cases show as "todo" in the test report.
 // Each adapter takes the case's inputs and returns an object with the same keys as the case's expected value.
 import { readFileSync } from "node:fs";
-import { tax, bond, credit, scss, fd, protection, ownership } from "../../docs/engine/index.mjs";
+import { tax, bond, credit, scss, fd, protection, ownership, solve } from "../../docs/engine/index.mjs";
 
 const rulesFile = (/** @type {string} */ year) =>
   tax.validateRules(JSON.parse(readFileSync(new URL(`../../docs/data/tax/${year}.json`, import.meta.url), "utf8")));
@@ -37,7 +37,21 @@ export const adapters = {
   "protection/term": (i) => ({ presentValue: protection.coverByNeeds({ yearlySupport: i.yearlySupport, years: i.years, growth: i.growth, discount: i.discount }).presentValue }),
   "protection/emergency": (i) => protection.emergencyFund(i),
   "ownership": (i) => ownership.attribute(i, FAMILY),
+  "plan/solve": (i) => ({ capital: solve.solveCapital(spec(i)).capital }),
+  "plan/income": (i) => ({ monthly: solve.solveIncome(spec(i)).monthly }),
+  "plan/round-trip": (i) => {
+    const { capital } = solve.solveCapital(spec(i));
+    return { monthly: solve.solveIncome({ ...spec(i), capital }).monthly };
+  },
+  "solve/gross-for-net": (i) => ({ gross: solve.grossForNet(i, rulesFile(i.taxYear)).gross }),
 };
+
+/** A plan/* case's inputs as a solver spec: one holder owning all the money, the 2026-27 rules. */
+function spec(/** @type {any} */ i) {
+  const holders = (i.holders ?? []).map((/** @type {any} */ h, /** @type {number} */ k) => ({ id: `h${k}`, kind: "individual", ageBand: h.ageBand, otherIncome: h.otherIncome ? { slabOther: h.otherIncome } : {} }));
+  return { timing: i.timing, years: i.years, growth: i.growth, yield: i.yield, keep: i.keep, monthly: i.monthly, capital: i.capital,
+    tax: i.tax ? { files: [rulesFile("2026-27")], holders, owners: Object.fromEntries(holders.map((/** @type {any} */ h) => [h.id, 1 / holders.length])) } : false };
+}
 
 /** A family for the ownership cases: Parth, his parents, his wife, a minor child, a sister, a friend and Parth's future HUF. */
 const FAMILY = [
@@ -58,10 +72,10 @@ export const plannedIn = {
   "protection/emergency": "step 4, SCSS, FDs, cash and ownership",
   "ownership": "step 4, SCSS, FDs, cash and ownership",
   "protection/term": "step 4, SCSS, FDs, cash and ownership",
-  "plan/solve": "step 5, projection and solvers",
-  "plan/income": "step 5, projection and solvers",
-  "plan/round-trip": "step 5, projection and solvers",
-  "solve/gross-for-net": "step 5, projection and solvers",
+  "plan/solve": "step 5, projection and solvers (pull request #6)",
+  "plan/income": "step 5, projection and solvers (pull request #6)",
+  "plan/round-trip": "step 5, projection and solvers (pull request #6)",
+  "solve/gross-for-net": "step 5, projection and solvers (pull request #6)",
   "plan/allocate": "step 7, family allocation and stress",
   "plan/family": "step 7, family allocation and stress",
 };

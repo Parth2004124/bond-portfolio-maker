@@ -1,0 +1,23 @@
+{
+  "id": "money.use-up-35y-7.5pc-rising-6pc",
+  "module": "plan/solve",
+  "inputs": {
+    "direction": "capital",
+    "monthly": 50000,
+    "years": 35,
+    "growth": 0.06,
+    "yield": 0.075,
+    "keep": false,
+    "tax": false,
+    "timing": "month-end"
+  },
+  "expected": {
+    "capital": 16066480.52
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "Sum over the 420 month ends k = 0 to 419 of 50,000 x (1 + 0.06)^floor(k/12) / (1.075^(1/12))^(k+1); the blueprint gives Rs 1.61 crore",
+  "workedBy": "closed form by the app builder (Python, outside the engine); for the fault-finder to re-work",
+  "source": "blueprint, Flat or rising? (figures computed in the blueprint, 23 Dec 2026)",
+  "status": "active"
+}

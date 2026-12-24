@@ -9,3 +9,5 @@ export * as scss from "./instruments/scss.mjs";
 export * as fd from "./instruments/fd.mjs";
 export * as protection from "./protection.mjs";
 export * as ownership from "./ownership.mjs";
+export * as plan from "./plan/project.mjs";
+export * as solve from "./plan/solve.mjs";

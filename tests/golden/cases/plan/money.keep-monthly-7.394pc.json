@@ -1,0 +1,21 @@
+{
+  "id": "money.keep-monthly-7.394pc",
+  "module": "plan/solve",
+  "inputs": {
+    "direction": "capital",
+    "monthly": 50000,
+    "yield": 0.07394,
+    "keep": true,
+    "tax": false,
+    "timing": "month-end"
+  },
+  "expected": {
+    "capital": 8386145.95
+  },
+  "tolerance": 1,
+  "rounded": false,
+  "working": "50,000 / (1.07394^(1/12) - 1); the blueprint gives roughly Rs 83.9 lakh",
+  "workedBy": "closed form by the app builder (Python, outside the engine); for the fault-finder to re-work",
+  "source": "blueprint, Flat or rising? (figures computed in the blueprint, 23 Dec 2026)",
+  "status": "active"
+}

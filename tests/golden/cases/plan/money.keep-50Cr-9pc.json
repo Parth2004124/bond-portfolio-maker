@@ -23,5 +23,5 @@
   "working": "Interest 4.5Cr; new regime tax (3,00,000 + 30% of 4.26Cr) x 1.25 x 1.04 = 1,70,04,000; (4.5Cr - 1.70Cr) / 12",
   "workedBy": "hand, by the app builder from the blueprint's formula; for the fault-finder to re-work",
   "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
-  "status": "waiting"
+  "status": "active"
 }

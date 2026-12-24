@@ -5,8 +5,11 @@ import * as fc from "fast-check";
 const seed = process.env.FC_SEED ? Number(process.env.FC_SEED) : Date.now() % 2147483647;
 export const params = { numRuns: Number(process.env.FC_RUNS ?? 500), seed };
 
-/** @param {import("fast-check").IProperty<any>} prop */
-export function check(prop) {
-  fc.assert(prop, params);
+/**
+ * @param {import("fast-check").IProperty<any>} prop
+ * @param {{ runs?: number }} [opts] fewer runs for a slow property; FC_RUNS still overrides
+ */
+export function check(prop, opts = {}) {
+  fc.assert(prop, { ...params, numRuns: process.env.FC_RUNS ? params.numRuns : (opts.runs ?? params.numRuns) });
 }
 export { fc };

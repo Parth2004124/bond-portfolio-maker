@@ -17,5 +17,5 @@
   "working": "30,000 / (1.09^(1/12) - 1)",
   "workedBy": "hand, from the slab tables (blueprint)",
   "source": "blueprint, Hand-worked test cases (approved 24 Dec 2026)",
-  "status": "waiting"
+  "status": "active"
 }
