@@ -455,9 +455,9 @@ export function pickBonds(x, highs) {
   const { cols, excluded } = columns(x), runs = bandRuns(x.limits);
   // Each band's linear programme bounds what its whole lots can reach, so bands are solved best bound first
   // and a band whose bound can't beat the best whole-lot plan found so far is skipped.
-  // the whole-lot search stops once the best plan found is within Rs 100 of value of the best possible
-  // (registry picker.mip-gap): with two holders' identical columns the proof of the last rupee can take
-  // longer than the time limit, which made a plan's build take 20 seconds
+  // the whole-lot search stops once the best plan found is within Rs 100 of value of the best possible, or
+  // after 2,000 search nodes (registry picker.mip-gap): with two holders' identical columns the proof of the
+  // last rupee can take longer than the time limit, which made a plan's build take 20 seconds
   const opts = { output_flag: false, time_limit: 20, mip_rel_gap: 1e-6, mip_abs_gap: 100, mip_max_nodes: 2000 };
   const bounded = runs.filter((b) => b.lo <= x.money).map((band) => {
     const res = highs.solve(model(cols, x, band, false), opts);
@@ -471,8 +471,10 @@ export function pickBonds(x, highs) {
     let lots = band.lp ? repair(cols, raw0, x, band) : null, proven = false;
     if (!band.lp) {
       const res = highs.solve(model(cols, x, band, true), opts);
-      // a time limit leaves a feasible plan that may not be the best: it is kept and marked as not proven
-      if (!res.Columns || !["Optimal", "Time limit reached"].includes(res.Status)) continue;
+      // a time limit or the node limit (HiGHS reports "Unknown") leaves a feasible plan that may not be the
+      // best: it is kept, if the solver found one, and marked as not proven (fault-finder P12-01)
+      const stopped = ["Time limit reached", "Unknown"].includes(res.Status) && Number.isFinite(res.ObjectiveValue);
+      if (!res.Columns || !(res.Status === "Optimal" || stopped)) continue;
       const raw = cols.map((_, j) => res.Columns[`x${j}`]?.Primal ?? 0);
       lots = raw.map((v) => Math.round(v));
       // the solver's tolerances can leave a lot a hair off whole, and rounding can then cross a limit

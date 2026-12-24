@@ -936,7 +936,7 @@
       "value": "AA's rates",
       "unit": "method",
       "kind": "default",
-      "reason": "The blueprint quotes CRISIL's 3-year rates for AA, A and BBB but not AAA. AAA defaults no more often than AA, so AA's rates overstate a AAA bond's expected loss a little, the cautious side, rather than leaving AAA bonds out as unverified",
+      "reason": "The blueprint quotes CRISIL's 3-year rates for AA, A and BBB but not AAA. AAA defaults no more often than AA, so AA's rates overstate a AAA bond's expected loss a little, the cautious side for the plan's figures, rather than leaving AAA bonds out as unverified. It is not cautious for the choice between bonds: a AAA bond gets no credit edge over an AA, so the picker takes an AA paying a little more over a AAA. CRISIL's own AAA rate replaces this once it is read",
       "source": {
         "title": "Application plan, step 10",
         "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
@@ -945,11 +945,15 @@
     },
     {
       "id": "picker.mip-gap",
-      "label": "How close to the best whole-lot plan the picker's search must get",
-      "value": 100,
-      "unit": "rupees of plan value",
+      "label": "When the picker's whole-lot search stops",
+      "value": {
+        "gapRupees": 100,
+        "maxNodes": 2000,
+        "timeLimitSeconds": 20
+      },
+      "unit": "rupees of plan value, search nodes, seconds",
       "kind": "default",
-      "reason": "The search stops once the plan found is within Rs 100 of value (today's value of its after-tax flows less expected credit loss) of the best possible. A tighter gap made the search hit its 20-second limit with two holders whose columns are alike, for a difference too small to change any purchase that matters",
+      "reason": "The search stops once the plan found is within Rs 100 of value (today's value of its after-tax flows less expected credit loss) of the best possible, or after 2,000 search nodes, or after 20 seconds, whichever comes first. A tighter search hit the 20-second limit with two holders whose columns are alike, for a difference too small to change any purchase that matters. A plan found when the node or time limit stops the search is kept and marked as not proven to be the best; the node and gap limits give the same plan on any computer, the time limit may not",
       "source": {
         "title": "Application plan, step 10 (speed measured 24 Dec 2026)",
         "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
