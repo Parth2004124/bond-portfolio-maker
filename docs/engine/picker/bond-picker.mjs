@@ -1,0 +1,350 @@
+// @ts-check
+// The bond picker (application plan, step 6): which bonds to buy, how many whole lots, and in whose name.
+// It values every lot after the tax of the holder who would hold it and after expected credit loss, then
+// solves a mixed-integer programme under the limits. The solver is passed in (HiGHS in the browser and in
+// Node), so the picker itself stays pure.
+//
+// Limits (registry picker.limits, credit.unverified-limits, picker.sdl-per-state): per bond and per
+// issuer as shares of corporate bond money, tightening by band (under Rs 2 lakh, Rs 2 to 10 lakh, from
+// Rs 10 lakh). Corporate money is itself chosen by the solver once government paper is in the mix, so it
+// solves once per band, with corporate money held inside that band, and keeps the best (required
+// behaviour 9). Unverified ratings: 5% per issuer and 10% in all of the bond money. One state's loans:
+// 20% of the bond money. Central government paper: no limit and no credit loss. From Rs 50 lakh of
+// corporate money, whole lots are taken from the linear programme by rounding down and a repair step
+// that re-checks every limit (picker.lp-switch).
+import { cashFlows } from "../instruments/bond.mjs";
+import { daysBetween, taxYearOf } from "../core/dates.mjs";
+import { expectedLoss, issuerKey as creditIssuerKey, ratingBand } from "../credit.mjs";
+
+/**
+ * @typedef {object} Offer
+ * @property {string} id
+ * @property {string} [name]
+ * @property {string} issuer
+ * @property {string} [isin]
+ * @property {"corporate" | "gsec" | "sdl" | "tbill"} kind
+ * @property {string} [state]          for a state loan, the state
+ * @property {string} [rating]
+ * @property {string} [agency]
+ * @property {number} lotFace          face value of one lot, in rupees
+ * @property {number} price            clean price per 100 of face
+ * @property {number} [accrued]        accrued interest per 100 of face, paid on top of the price
+ * @property {number | null} coupon
+ * @property {"monthly" | "quarterly" | "semiannual" | "annual" | "maturity"} frequency
+ * @property {string} maturity
+ * @property {string} [firstCoupon]
+ * @property {number} [maxLots]        lots on offer, if limited
+ *
+ * @typedef {object} PickerHolder
+ * @property {string} id
+ * @property {"individual" | "huf"} kind
+ * @property {Record<string, number>} slabRate   marginal slab rate (with cess) for each tax year; "default" for the rest
+ * @property {number} bondGainRate              rate on a listed bond's gain held more than 12 months (with surcharge and cess)
+ * @property {number} [money]                    the most this holder may put into bonds
+ *
+ * @typedef {object} Limits
+ * @property {Array<{ from: number, perBond: number, perIssuer: number }>} bands  from: corporate money in rupees
+ * @property {{ perIssuer: number, total: number }} unverified
+ * @property {number} sdlPerState
+ * @property {number} lpFrom          corporate money from which the LP with repair is used
+ *
+ * @typedef {object} PickerInput
+ * @property {Offer[]} offers
+ * @property {PickerHolder[]} holders
+ * @property {number} money            bond money to spend in all
+ * @property {string} settle           purchase date
+ * @property {string} horizon          the last date the plan needs money; later maturities are vetoed
+ * @property {number} reinvest         effective annual reinvestment rate, before tax
+ * @property {Record<string, any>} creditTables
+ * @property {number} recovery
+ * @property {Limits} limits
+ * @property {string} [minRating]      the lowest band allowed, e.g. "A"
+ * @property {number} [unverifiedHaircut]  share of cost assumed lost on an unverified bond; unverified bonds are
+ *   left out unless this is given, because no default table is borrowed
+ */
+
+/** One key per issuer (ISIN prefix, else the cleaned name). @param {Offer} o */
+const issuerKey = (o) => creditIssuerKey(o) ?? o.issuer;
+const BAND_ORDER = ["AAA", "AA", "A", "BBB", "BB", "B", "C", "D"];
+const rateIn = (/** @type {PickerHolder} */ h, /** @type {string} */ ty) => h.slabRate[ty] ?? h.slabRate.default ?? 0;
+
+/**
+ * Why an offer can't be held by this holder in this plan, or null.
+ * @param {Offer} o @param {PickerHolder} h @param {PickerInput} x
+ */
+export function veto(o, h, x) {
+  if (!(o.lotFace > 0 && o.price > 0)) return "no price or lot size";
+  if (o.maturity <= x.settle) return "already matured";
+  if (o.maturity > x.horizon) return "matures after the last date the plan needs the money";
+  if (h.kind === "huf" && o.kind !== "corporate") return "an HUF can't buy government securities through RBI Retail Direct";
+  if (o.kind === "corporate") {
+    const band = ratingBand(o.rating);
+    if (x.minRating && band && BAND_ORDER.indexOf(band) > BAND_ORDER.indexOf(x.minRating)) return `rated below ${x.minRating}`;
+    if (unverified(o, x) && x.unverifiedHaircut === undefined) return "rating unverified: no default table for its agency";
+  }
+  return null;
+}
+
+/** @param {Offer} o @param {PickerInput} x */
+function unverified(o, x) {
+  return o.kind === "corporate" && expectedLoss({ kind: o.kind, rating: o.rating, agency: o.agency, exposure: 1, years: 1 }, x.creditTables, x.recovery).unverified;
+}
+
+/** Cost of one lot. @param {Offer} o */
+export const lotCost = (o) => (o.lotFace * (o.price + (o.accrued ?? 0))) / 100;
+
+/**
+ * One lot's flows after this holder's tax: interest at their slab rate in its tax year (the accrued interest
+ * bought is set off against the first coupon, a reading); a gain at maturity on a bond bought below face at
+ * the long-term bond rate when held more than 12 months and at slab otherwise, and a T-bill's discount at
+ * slab (a reading); a loss on a bond bought above face is not set against interest.
+ * @param {Offer} o @param {PickerHolder} h @param {string} settle
+ */
+export function netFlows(o, h, settle) {
+  const flows = o.kind === "tbill" ? [{ date: o.maturity, interest: 0, principal: o.lotFace }]
+    : cashFlows({ face: o.lotFace, coupon: o.coupon, frequency: o.frequency, maturity: o.maturity, firstCoupon: o.firstCoupon }, settle);
+  let accrued = (o.lotFace * (o.accrued ?? 0)) / 100;
+  const gain = o.lotFace - (o.lotFace * o.price) / 100;
+  return flows.map((f) => {
+    const tau = rateIn(h, taxYearOf(f.date));
+    const offset = Math.min(accrued, f.interest);
+    accrued -= offset;
+    let tax = (f.interest - offset) * tau;
+    if (f.principal > 0 && gain > 0) tax += gain * (o.kind !== "tbill" && daysBetween(settle, f.date) > 365 ? h.bondGainRate : tau);
+    return { date: f.date, amount: f.interest + f.principal - tax };
+  });
+}
+
+/**
+ * Value of one lot to this holder: its flows after tax, each discounted at the reinvestment rate after the
+ * holder's tax in its tax year, less its cost and its expected credit loss.
+ * @param {Offer} o @param {PickerHolder} h @param {PickerInput} x
+ */
+export function lotValue(o, h, x) {
+  // each flow is discounted at the reinvestment rate after the holder's tax in that flow's tax year
+  const pv = netFlows(o, h, x.settle).reduce((a, f) => a + f.amount / (1 + x.reinvest * (1 - rateIn(h, taxYearOf(f.date)))) ** (daysBetween(x.settle, f.date) / 365), 0);
+  const cost = lotCost(o), years = daysBetween(x.settle, o.maturity) / 365;
+  const el = expectedLoss({ kind: o.kind, rating: o.rating, agency: o.agency, exposure: cost, years }, x.creditTables, x.recovery);
+  return pv - cost - (el.unverified ? cost * /** @type {number} */ (x.unverifiedHaircut) : /** @type {number} */ (el.loss));
+}
+
+/**
+ * The holder's yield after tax on one lot: the rate at which the after-tax flows are worth its cost.
+ * @param {Offer} o @param {PickerHolder} h @param {string} settle
+ */
+export function afterTaxYield(o, h, settle) {
+  const f = netFlows(o, h, settle), cost = lotCost(o);
+  const npv = (/** @type {number} */ r) => f.reduce((a, x) => a + x.amount / (1 + r) ** (daysBetween(settle, x.date) / 365), 0) - cost;
+  let lo = -0.5, hi = 1;
+  for (let i = 0; i < 200; i++) { const m = (lo + hi) / 2; if (npv(m) > 0) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+const num = (/** @type {number} */ v) => (Math.abs(v) < 1e-12 ? "0" : v.toPrecision(15));
+const term = (/** @type {number} */ c, /** @type {string} */ v) => `${c >= 0 ? "+" : "-"} ${num(Math.abs(c))} ${v}`;
+
+/**
+ * The model in CPLEX LP form for one band of corporate money.
+ * @param {Array<{ o: Offer, h: PickerHolder, cost: number, value: number, unv: boolean }>} cols
+ * @param {PickerInput} x @param {{ lo: number, hi: number, perBond: number, perIssuer: number }} band @param {boolean} integer
+ */
+function model(cols, x, band, integer) {
+  const L = ["Maximize", " obj: " + (cols.map((c, j) => term(c.value, `x${j}`)).join(" ") || "0 x0"), "Subject To"];
+  // money rows are written in units of Rs 10,000, which keeps the solver's numbers near 1
+  const U = 1e-4;
+  const sum = (/** @type {(c: typeof cols[number]) => boolean} */ f, k = 1) => cols.map((c, j) => (f(c) ? term(c.cost * k * U, `x${j}`) : "")).filter(Boolean).join(" ");
+  const corp = (/** @type {typeof cols[number]} */ c) => c.o.kind === "corporate";
+  L.push(` budget: ${sum(() => true) || "0 x0"} <= ${num(x.money * U)}`);
+  for (const h of x.holders) if (h.money !== undefined) { const s = sum((c) => c.h.id === h.id); if (s) L.push(` hold_${h.id}: ${s} <= ${num(h.money * U)}`); }
+  // corporate money as its own variable C keeps every limit row short: amount - share x C <= 0
+  const C = sum(corp);
+  if (C) {
+    L.push(` csum: ${C} - 1 C = 0`);
+    for (const id of new Set(cols.filter(corp).map((c) => c.o.id))) L.push(` bond_${safe(id)}: ${sum((c) => corp(c) && c.o.id === id)} ${term(-band.perBond, "C")} <= 0`);
+    for (const k of new Set(cols.filter(corp).map((c) => issuerKey(c.o)))) L.push(` iss_${safe(k)}: ${sum((c) => corp(c) && issuerKey(c.o) === k)} ${term(-band.perIssuer, "C")} <= 0`);
+  } else if (band.lo > 0) L.push(" band_lo: 0 x0 >= 1");
+  const unv = cols.filter((c) => c.unv);
+  if (unv.length) {
+    L.push(` unv_all: ${sum((c) => c.unv)} <= ${num(x.limits.unverified.total * x.money * U)}`);
+    for (const k of new Set(unv.map((c) => issuerKey(c.o)))) L.push(` unv_${safe(k)}: ${sum((c) => c.unv && issuerKey(c.o) === k)} <= ${num(x.limits.unverified.perIssuer * x.money * U)}`);
+  }
+  for (const st of new Set(cols.filter((c) => c.o.kind === "sdl").map((c) => c.o.state ?? "?"))) L.push(` sdl_${safe(st)}: ${sum((c) => c.o.kind === "sdl" && (c.o.state ?? "?") === st)} <= ${num(x.limits.sdlPerState * x.money * U)}`);
+  L.push("Bounds");
+  cols.forEach((c, j) => L.push(` 0 <= x${j} <= ${Math.floor(Math.min(c.o.maxLots ?? Infinity, x.money / c.cost))}`));
+  // a band runs up to Rs 1 below its top, a margin the solver's tolerance can't cross
+  if (C) L.push(` ${num(band.lo * U)} <= C <= ${Number.isFinite(band.hi) ? num((band.hi - 1) * U) : "+inf"}`);
+  if (!cols.length) L.push(" 0 <= x0 <= 0");
+  if (integer && cols.length) L.push("General", " " + cols.map((_, j) => `x${j}`).join(" "));
+  L.push("End");
+  return L.join("\n");
+}
+const safe = (/** @type {string} */ s) => s.replace(/[^A-Za-z0-9_]/g, "_");
+
+/**
+ * The first limit a set of lots breaks, with the columns that could be cut to mend it, or null.
+ * @param {Array<{ o: Offer, h: PickerHolder, cost: number, unv: boolean }>} cols
+ * @param {number[]} lots @param {PickerInput} x @param {{ lo: number, hi: number, perBond: number, perIssuer: number }} band
+ * @returns {null | { limit: string, cut: (c: { o: Offer, h: PickerHolder, unv: boolean }) => boolean }}
+ */
+export function limitBroken(cols, lots, x, band) {
+  const amt = cols.map((c, j) => c.cost * lots[j]), tol = 0.005;
+  const total = (/** @type {(c: typeof cols[number]) => boolean} */ f) => cols.reduce((a, c, j) => a + (f(c) ? amt[j] : 0), 0);
+  const isCorp = (/** @type {{ o: Offer }} */ c) => c.o.kind === "corporate";
+  const C = total(isCorp);
+  if (lots.some((n, j) => !Number.isInteger(n) || n < 0 || n > (cols[j].o.maxLots ?? Infinity))) return { limit: "whole lots on offer", cut: () => true };
+  if (total(() => true) > x.money + tol) return { limit: "budget", cut: () => true };
+  for (const h of x.holders) if (h.money !== undefined && total((c) => c.h.id === h.id) > h.money + tol) return { limit: `money of ${h.id}`, cut: (c) => c.h.id === h.id };
+  // a band runs up to Rs 1 below its top
+  if (C > band.hi - 1 + tol) return { limit: "top of the band", cut: isCorp };
+  if (C < band.lo - tol) return { limit: "foot of the band", cut: () => false };
+  for (const c of cols.filter(isCorp)) {
+    if (total((d) => isCorp(d) && d.o.id === c.o.id) > band.perBond * C + tol) return { limit: `one bond (${c.o.id})`, cut: (d) => d.o.id === c.o.id };
+    const k = issuerKey(c.o);
+    if (total((d) => isCorp(d) && issuerKey(d.o) === k) > band.perIssuer * C + tol) return { limit: `one issuer (${c.o.issuer})`, cut: (d) => isCorp(d) && issuerKey(d.o) === k };
+  }
+  if (total((c) => c.unv) > x.limits.unverified.total * x.money + tol) return { limit: "unverified in all", cut: (c) => c.unv };
+  for (const c of cols.filter((d) => d.unv)) {
+    const k = issuerKey(c.o);
+    if (total((d) => d.unv && issuerKey(d.o) === k) > x.limits.unverified.perIssuer * x.money + tol) return { limit: `unverified issuer (${c.o.issuer})`, cut: (d) => d.unv && issuerKey(d.o) === k };
+  }
+  for (const c of cols.filter((d) => d.o.kind === "sdl")) {
+    if (total((d) => d.o.kind === "sdl" && d.o.state === c.o.state) > x.limits.sdlPerState * x.money + tol) return { limit: `one state (${c.o.state})`, cut: (d) => d.o.kind === "sdl" && d.o.state === c.o.state };
+  }
+  return null;
+}
+
+/**
+ * Does a set of lots keep every limit, budget and band?
+ * @param {Parameters<typeof limitBroken>[0]} cols @param {number[]} lots @param {PickerInput} x @param {Parameters<typeof limitBroken>[3]} band
+ */
+export const keepsLimits = (cols, lots, x, band) => limitBroken(cols, lots, x, band) === null;
+
+/**
+ * Whole lots from a fractional or nearly whole answer: round down, then while a limit is broken take a lot
+ * off the lowest-value column that can mend it, then add lots, best value per rupee first, while every
+ * limit still holds.
+ * @param {Array<{ o: Offer, h: PickerHolder, cost: number, value: number, unv: boolean }>} cols @param {number[]} frac @param {PickerInput} x @param {any} band
+ */
+export function repair(cols, frac, x, band) {
+  const lots = frac.map((v) => Math.floor(v + 1e-6));
+  const order = cols.map((_, j) => j).sort((a, b) => cols[a].value / cols[a].cost - cols[b].value / cols[b].cost);
+  for (let broken = limitBroken(cols, lots, x, band), guard = 0; broken && guard < 100000; broken = limitBroken(cols, lots, x, band), guard++) {
+    const fix = broken;
+    const j = order.find((k) => lots[k] > 0 && fix.cut(cols[k]));
+    if (j === undefined) return null;
+    lots[j]--;
+  }
+  for (let added = true; added;) {
+    added = false;
+    for (const j of [...order].reverse()) {
+      lots[j]++;
+      if (keepsLimits(cols, lots, x, band)) added = true; else lots[j]--;
+    }
+  }
+  return keepsLimits(cols, lots, x, band) ? lots : null;
+}
+
+/**
+ * One column per offer and holder that may hold it and is worth buying; the rest with their reasons.
+ * @param {PickerInput} x
+ */
+export function columns(x) {
+  /** @type {Array<{ o: Offer, h: PickerHolder, cost: number, value: number, unv: boolean }>} */
+  const cols = [];
+  /** @type {Array<{ id: string, holder: string, reason: string }>} */
+  const excluded = [];
+  for (const o of x.offers) for (const h of x.holders) {
+    const why = veto(o, h, x);
+    if (why) { excluded.push({ id: o.id, holder: h.id, reason: why }); continue; }
+    const value = lotValue(o, h, x);
+    if (value > 0) cols.push({ o, h, cost: lotCost(o), value, unv: unverified(o, x) });
+    else excluded.push({ id: o.id, holder: h.id, reason: "worth less after tax and credit loss than keeping the money at the reinvestment rate" });
+  }
+  return { cols, excluded };
+}
+
+/**
+ * The bands the picker solves in: one per limits band, with the band holding the LP switch split there.
+ * @param {Limits} limits
+ * @returns {Array<{ lo: number, hi: number, perBond: number, perIssuer: number, lp: boolean }>}
+ */
+export function bandRuns(limits) {
+  const bands = [...limits.bands].sort((a, b) => a.from - b.from), runs = [];
+  for (let i = 0; i < bands.length; i++) {
+    const b = bands[i], hi = i + 1 < bands.length ? bands[i + 1].from : Infinity;
+    if (b.from < limits.lpFrom && hi > limits.lpFrom) {
+      runs.push({ lo: b.from, hi: limits.lpFrom, perBond: b.perBond, perIssuer: b.perIssuer, lp: false });
+      runs.push({ lo: limits.lpFrom, hi, perBond: b.perBond, perIssuer: b.perIssuer, lp: true });
+    } else runs.push({ lo: b.from, hi, perBond: b.perBond, perIssuer: b.perIssuer, lp: b.from >= limits.lpFrom });
+  }
+  return runs;
+}
+
+/**
+ * Pick the bonds. Returns the holdings, the money left over (to an FD or cash line, shown as such), the
+ * band chosen, and every offer left out with its reason.
+ * @param {PickerInput} x
+ * @param {{ solve: (lp: string, opts?: any) => any }} highs
+ */
+export function pickBonds(x, highs) {
+  if (!(x.money >= 0)) throw new Error("The bond money must be 0 or more");
+  const { cols, excluded } = columns(x), runs = bandRuns(x.limits);
+  // Each band's linear programme bounds what its whole lots can reach, so bands are solved best bound first
+  // and a band whose bound can't beat the best whole-lot plan found so far is skipped.
+  const opts = { output_flag: false, time_limit: 20, mip_rel_gap: 1e-6 };
+  const bounded = runs.filter((b) => b.lo <= x.money).map((band) => {
+    const res = highs.solve(model(cols, x, band, false), opts);
+    return { band, res, bound: res.Status === "Optimal" ? res.ObjectiveValue : -Infinity };
+  }).filter((b) => b.bound > -Infinity).sort((a, b) => b.bound - a.bound);
+  /** @type {null | { lots: number[], value: number, band: typeof runs[number], proven: boolean }} */
+  let best = null;
+  for (const { band, res: lp, bound } of bounded) {
+    if (best && bound <= best.value + 1e-6) break;
+    const raw0 = cols.map((_, j) => lp.Columns?.[`x${j}`]?.Primal ?? 0);
+    let lots = band.lp ? repair(cols, raw0, x, band) : null, proven = false;
+    if (!band.lp) {
+      const res = highs.solve(model(cols, x, band, true), opts);
+      // a time limit leaves a feasible plan that may not be the best: it is kept and marked as not proven
+      if (!res.Columns || !["Optimal", "Time limit reached"].includes(res.Status)) continue;
+      const raw = cols.map((_, j) => res.Columns[`x${j}`]?.Primal ?? 0);
+      lots = raw.map((v) => Math.round(v));
+      // the solver's tolerances can leave a lot a hair off whole, and rounding can then cross a limit
+      if (!keepsLimits(cols, lots, x, band)) { lots = repair(cols, raw, x, band); proven = false; } else proven = res.Status === "Optimal";
+    }
+    if (!lots || !keepsLimits(cols, lots, x, band)) continue;
+    const value = lots.reduce((a, n, j) => a + n * cols[j].value, 0);
+    if (!best || value > best.value + 1e-9) best = { lots, value, band, proven };
+  }
+  const lots = best?.lots ?? cols.map(() => 0);
+  const holdings = cols.map((c, j) => ({ id: c.o.id, holder: c.h.id, issuer: c.o.issuer, kind: c.o.kind, lots: lots[j], amount: lots[j] * c.cost, value: lots[j] * c.value }))
+    .filter((h) => h.lots > 0);
+  const spent = holdings.reduce((a, h) => a + h.amount, 0), leftover = x.money - spent;
+  // money the bonds can't take goes to an FD or cash line, shown with why (required behaviour 5)
+  const smallest = Math.min(...cols.map((c) => c.cost));
+  const leftoverLine = leftover > 0.005 ? { amount: leftover, to: "FD or cash",
+    reason: !cols.length ? "no bond passed the checks" : leftover < smallest ? "less than the smallest lot of any bond that passed the checks" : "the limits per bond, per issuer and per band leave it over" } : null;
+  return { holdings, spent, leftover, leftoverLine, value: best?.value ?? 0, band: best?.band ?? null, proven: best?.proven ?? true, excluded,
+    uses: ["picker.limits", "credit.unverified-limits", "picker.sdl-per-state", "picker.lp-switch", "credit.recovery"] };
+}
+
+/**
+ * Corporate bond money by sector, from each offer's own sourced sector; an issuer with none counts as
+ * "sector not known", and the count of such issuers comes with it for the one-sector warning
+ * (required behaviour 6). No list of sectors is kept in code.
+ * @param {Array<{ id: string, amount: number, kind: string }>} holdings
+ * @param {Array<Offer & { sector?: { name: string, source: string } }>} offers
+ */
+export function sectorSummary(holdings, offers) {
+  /** @type {Record<string, number>} */
+  const bySector = {};
+  const unknown = new Set();
+  let total = 0;
+  for (const h of holdings.filter((q) => q.kind === "corporate")) {
+    const o = offers.find((q) => q.id === h.id), name = o?.sector?.name && o.sector.source ? o.sector.name : "sector not known";
+    if (name === "sector not known") unknown.add(o ? issuerKey(o) : h.id);
+    bySector[name] = (bySector[name] ?? 0) + h.amount;
+    total += h.amount;
+  }
+  const shares = Object.fromEntries(Object.entries(bySector).map(([k, v]) => [k, total ? v / total : 0]));
+  return { bySector, shares, unknownIssuers: unknown.size };
+}

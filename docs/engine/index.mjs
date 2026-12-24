@@ -11,3 +11,5 @@ export * as protection from "./protection.mjs";
 export * as ownership from "./ownership.mjs";
 export * as plan from "./plan/project.mjs";
 export * as solve from "./plan/solve.mjs";
+export * as picker from "./picker/bond-picker.mjs";
+export * as pickerTax from "./picker/rates.mjs";
