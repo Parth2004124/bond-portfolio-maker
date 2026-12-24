@@ -1,0 +1,7 @@
+Scheme Code;ISIN Div Payout/ ISIN Growth;ISIN Div Reinvestment;Scheme Name;Net Asset Value;Date
+
+Open Ended Schemes(Index Funds)
+
+Invented Fund House
+120716;INF000000001;-;Invented Nifty 50 Index Fund - Direct Growth;200.0000;31-Oct-2026
+118482;INF000000002;-;Second Invented Nifty 50 Index Fund - Direct Growth;50.0000;31-Oct-2026

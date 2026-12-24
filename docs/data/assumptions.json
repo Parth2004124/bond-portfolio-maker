@@ -755,6 +755,47 @@
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       }
+    },
+    {
+      "id": "feeds.jump-limits",
+      "label": "Largest move a refreshed figure may make and still publish itself",
+      "value": {
+        "gsec.10y": 0.005,
+        "fd.sbi-senior-5-10y": 0.005,
+        "cpi.yoy": 0.01,
+        "nav.uti-nifty50": "10% in a day",
+        "scss.rate": "any change is held",
+        "bond yield": 0.01,
+        "auction yield": 0.005
+      },
+      "unit": "a year, as a fraction, unless stated",
+      "kind": "default",
+      "reason": "Parth's decision 7: a clean refresh publishes itself; a figure with no limit never does",
+      "source": {
+        "title": "Family Investment Planner blueprint, Data feeds and how they refresh; Parth's decision 7 (23 Dec 2026)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "feeds.staleness",
+      "label": "How old a figure may be before the plan stops using it",
+      "value": {
+        "bond offers": 3,
+        "gsec curve": 10,
+        "fd rates": 45,
+        "equity NAVs": 10,
+        "cpi": 45,
+        "scss": "end of its quarter"
+      },
+      "unit": "days",
+      "kind": "default",
+      "reason": "The data gate's limits; a stale figure is named and no plan that depends on it is produced",
+      "source": {
+        "title": "Family Investment Planner blueprint, Data feeds and how they refresh; Parth's decision 7 (23 Dec 2026)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      }
     }
   ]
 }

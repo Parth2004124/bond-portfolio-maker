@@ -1,0 +1,92 @@
+name: Data refresh
+
+# Reads the data feeds (bondmaker/feeds) and decides whether the run is clean (Parth's decision 7, 23 Dec
+# 2026). A clean run publishes itself as one commit on main; anything else is pushed to its own
+# data-refresh branch for Parth to open as a pull request and merge. Runs only when Parth presses
+# Run workflow on this page. Wint Wealth is never read (Wint refused automated access, 24 Dec 2026).
+#
+# Guards, since main has no branch protection (decision 10):
+#   (a) the run may change only the paths in DATA_PATHS; any other file stops the self-publish;
+#   (b) the tests run on the exact commit that would be pushed;
+#   (c) the token can write contents and nothing else;
+#   (d) every action is pinned to a full commit SHA (the tag is in the comment).
+# To undo a self-published refresh, revert its commit; this job never rewrites history.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+env:
+  DATA_PATHS: "docs/data/feeds/latest.json docs/data/feeds/state.json"
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: pip install -r requirements-test.txt
+      - run: npm ci --ignore-scripts
+
+      - name: Read every feed and decide whether the run is clean
+        id: feeds
+        run: python -m bondmaker.feeds.refresh
+
+      - name: Commit the new data
+        id: commit
+        run: |
+          git config user.name "data-refresh"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "changed=false" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git commit -m "Data refresh $(TZ=Asia/Kolkata date +%F) (run ${{ github.run_id }})"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Guard (a) - only data paths changed
+        id: paths
+        if: steps.commit.outputs.changed == 'true'
+        run: |
+          ok=true
+          for f in $(git diff --name-only HEAD~1 HEAD); do
+            case " $DATA_PATHS " in *" $f "*) ;; *) echo "Changed outside the data paths: $f"; ok=false ;; esac
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+
+      - name: Guard (b) - the tests pass on this commit
+        id: tests
+        if: steps.commit.outputs.changed == 'true'
+        run: |
+          npm test && python -m pytest -q tests/test_feeds.py tests/test_planner.py && echo "ok=true" >> "$GITHUB_OUTPUT" || echo "ok=false" >> "$GITHUB_OUTPUT"
+
+      - name: Publish a clean run on main
+        if: steps.commit.outputs.changed == 'true' && steps.feeds.outputs.clean == 'true' && steps.paths.outputs.ok == 'true' && steps.tests.outputs.ok == 'true'
+        run: |
+          # fast-forward only; if main moved during the run, rebase once and retry (fault F-13)
+          git push origin HEAD:main || { git pull --rebase origin main && git push origin HEAD:main; }
+          echo "Published on main: $(git rev-parse HEAD). To undo it, revert that commit." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Otherwise, stage it for Parth's merge
+        if: steps.commit.outputs.changed == 'true' && !(steps.feeds.outputs.clean == 'true' && steps.paths.outputs.ok == 'true' && steps.tests.outputs.ok == 'true')
+        run: |
+          branch="data-refresh/$(TZ=Asia/Kolkata date +%F)-${{ github.run_id }}"
+          git push origin "HEAD:refs/heads/$branch"
+          {
+            echo "Not published. Staged on $branch."
+            echo "Clean: ${{ steps.feeds.outputs.clean }}; data paths only: ${{ steps.paths.outputs.ok }}; tests: ${{ steps.tests.outputs.ok }}."
+            echo "Open a pull request to merge it: ${{ github.server_url }}/${{ github.repository }}/compare/main...$branch"
+          } >> "$GITHUB_STEP_SUMMARY"
