@@ -285,3 +285,18 @@ test("the fault-finder's probe: a node-limit stop is searched again and spends t
   assert.ok(r.leftover <= e.leftoverAtMost, `left ${r.leftover}`);
   assert.equal(r.proven, e.proven);
 });
+
+test("above Rs 50 lakh the round-down repair keeps the band: share caps are mended by adding lots, not cut down (P12-01 follow-up)", () => {
+  // 20 made-up AA bonds with the linear programme's answer at the 10% cap on several: rounding down lowered the
+  // corporate total and every cap with it, and the cuts ran below Rs 50 lakh, so the plan fell to the lower band
+  const offers = Array.from({ length: 20 }, (_, i) => corp("b" + i, "Iss" + i, 0.085 + (i % 5) * 0.0011, ["2029-03-31", "2030-03-31", "2031-03-31"][i % 3],
+    { lotFace: 13333 + (i % 3) * 3333 }));
+  const money = 8765432;
+  const x = base({ offers, money, holders: [holder("a", 0.312, { money: money / 2 }), holder("b", 0.312, { money: money / 2 })] });
+  const r = picker.pickBonds(x, highs);
+  assert.equal(r.band?.lo, 5000000);
+  assert.equal(r.band?.lp, true);
+  assert.ok(r.leftover < 20000, `left ${r.leftover}`);
+  assert.ok(r.value > 345000, `value ${r.value}`);
+  assert.ok(picker.keepsLimits(picker.columns(x).cols, picker.columns(x).cols.map((c) => r.holdings.find((h) => h.id === c.o.id && h.holder === c.h.id)?.lots ?? 0), x, r.band));
+});

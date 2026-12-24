@@ -384,16 +384,32 @@ export function limitBroken(cols, lots, x, band) {
 export const keepsLimits = (cols, lots, x, band) => limitBroken(cols, lots, x, band) === null;
 
 /**
- * Whole lots from a fractional or nearly whole answer: round down, then while a limit is broken take a lot
- * off the lowest-value column that can mend it, then add lots, best value per rupee first, while every
+ * Whole lots from a fractional or nearly whole answer: round down, then while a limit is broken mend it, by a
+ * lot of another corporate bond where a share cap broke because the total fell, else by taking a lot off the
+ * lowest-value column that can mend it, then add lots, best value per rupee first, while every
  * limit still holds.
  * @param {Array<{ o: Offer, h: PickerHolder, cost: number, value: number, unv: boolean }>} cols @param {number[]} frac @param {PickerInput} x @param {any} band
  */
 export function repair(cols, frac, x, band) {
   const lots = frac.map((v) => Math.floor(v + 1e-6));
   const order = cols.map((_, j) => j).sort((a, b) => cols[a].value / cols[a].cost - cols[b].value / cols[b].cost);
+  // a cap on one bond or one issuer is a share of the corporate total, so rounding down can break it by
+  // lowering the total; a lot of another corporate bond, best value per rupee first, then mends it by raising
+  // the total, where that lot breaks nothing about its own bond or issuer, the budget or the band's top.
+  // Cutting comes only when no such lot fits, so the caps don't pull each other down (fault-finder P12-01)
+  const isShare = (/** @type {{ limit: string }} */ b) => b.limit.startsWith("one bond") || b.limit.startsWith("one issuer");
+  const raise = (/** @type {{ limit: string, cut: (c: any) => boolean }} */ fix) => [...order].reverse().find((k) => {
+    if (cols[k].o.kind !== "corporate" || fix.cut(cols[k])) return false;
+    lots[k]++;
+    const after = limitBroken(cols, lots, x, band);
+    const ok = after === null || (isShare(after) && !after.cut(cols[k]));
+    lots[k]--;
+    return ok;
+  });
   for (let broken = limitBroken(cols, lots, x, band), guard = 0; broken && guard < 100000; broken = limitBroken(cols, lots, x, band), guard++) {
     const fix = broken;
+    const up = isShare(fix) ? raise(fix) : undefined;
+    if (up !== undefined) { lots[up]++; continue; }
     const j = order.find((k) => lots[k] > 0 && fix.cut(cols[k]));
     if (j === undefined) return null;
     lots[j]--;
