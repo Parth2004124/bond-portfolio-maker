@@ -68,6 +68,9 @@ test("the plan and what could go wrong, from a made-up offer list", async ({ pag
   await expect(report).toContainText("Capital needed:");
   await expect(report).toContainText("Give Father their share directly");
   await expect(report.locator("#printReport")).toBeVisible();
+  // the worst case leads the risks, and the one-parent case is among the stress cases
+  await expect(report.locator("li").first()).toContainText("Worst case, all together");
+  await expect(page.locator("#stressOut")).toContainText("Father dies on");
   // a changed assumption becomes the family's own figure, and the plan says it has changed
   const rate = page.locator('[data-ov="plan.reinvest-rate"]');
   await rate.fill("6.5");

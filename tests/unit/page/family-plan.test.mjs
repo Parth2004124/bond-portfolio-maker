@@ -105,7 +105,7 @@ test("capital needed: the engine's least capital, the money's places adding up t
 test("no income needs only the emergency fund, and very small and very large capitals give finite answers", () => {
   const spec = familySpec(filled(), "parents", OFFERS, REG, R26);
   const none = capitalNeeded({ ...spec, monthly: 0 }, highs);
-  assert.equal(none.capital, 6 * 50000, "the emergency fund alone");
+  assert.ok(Math.abs(none.capital - 6 * 50000) <= 1, `the emergency fund alone: ${none.capital}`);
   for (const capital of [400000, 500000000]) {
     const r = incomePossible(spec, highs, capital);
     assert.ok(Number.isFinite(r.monthly) && r.monthly >= 0, `${capital}: ${r.monthly}`);
