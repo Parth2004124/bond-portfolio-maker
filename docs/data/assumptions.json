@@ -351,6 +351,61 @@
         "checked": "2026-12-24"
       },
       "note": "Parth's decision (23 Dec 2026): form it after marriage once more dependants join"
+    },
+    {
+      "id": "plan.tax-balance-date",
+      "label": "When tax left after TDS and advance tax is paid",
+      "value": "31 July after the tax year ends (4 months)",
+      "unit": "date rule",
+      "kind": "default",
+      "reason": "The usual return due date for individuals without an audit; not read at source for the 2025 Act. Paying at filing is the latest date a plan can count on",
+      "source": {
+        "title": "Application plan, step 5 (projection and solvers)",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.refund-lag",
+      "label": "When a refund of excess TDS arrives",
+      "value": 9,
+      "unit": "months after the tax year ends (31 December)",
+      "kind": "default",
+      "reason": "Refunds come after the return is filed and processed; the planner assumes the end of December so the plan never counts on the money early",
+      "source": {
+        "title": "Application plan, step 5 (projection and solvers)",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.first-period",
+      "label": "Interest in the first period of a plan that starts mid-month",
+      "value": "the effective rate for its actual days: (1 + rate)^(days / 365) - 1",
+      "unit": "method",
+      "kind": "default",
+      "reason": "A plan starting on any day but the 1st pays first at the end of the next month; whole months after that earn (1 + rate)^(1/12) - 1",
+      "source": {
+        "title": "Application plan, step 5 (projection and solvers)",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "plan.keep-horizon",
+      "label": "How long a plan that keeps its capital is checked",
+      "value": {
+        "monthly": 3,
+        "yearEnd": 1
+      },
+      "unit": "years",
+      "kind": "default",
+      "reason": "Monthly: three years cover a full tax cycle, with the balance due at filing and any refund; tax still owed at the end counts against the money kept. The year-end identity model repeats unchanged after one year",
+      "source": {
+        "title": "Application plan, step 5 (projection and solvers)",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
     }
   ]
 }
