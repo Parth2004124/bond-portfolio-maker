@@ -19,13 +19,14 @@ export const STORE_KEY = "family-planner-case-v1";
  * @property {{ monthly: number, capital: number, years: number, keep: boolean, growth: number, frequency: "monthly" | "quarterly" }} goal
  * @property {{ months: number, monthlyExpenses: number, yearlySupport: number, supportYears: number, loans: number, setAside: number,
  *   existingCover: number, shareToOthers: number, yearsToRetirement: number, healthPremium: number, healthRenewal: string }} protect
+ * @property {{ route: "parents" | "self" | "huf", useEquity: boolean }} plan  whose name the plan holds the money in, and whether it uses equity
  * @property {string[]} defaults  the fields still at the planner's default; a field leaves the list when it is changed
  */
 
 /** Fields a new case fills in with the planner's defaults, so the page marks each one (fault-finder P11-01). */
 export const DEFAULT_FIELDS = ["start", "goal.monthly", "goal.years", "goal.growth", "goal.keep", "goal.frequency", "protect.months", "protect.monthlyExpenses",
   "protect.yearlySupport", "protect.supportYears", "protect.loans", "protect.setAside", "protect.existingCover", "protect.shareToOthers", "protect.yearsToRetirement",
-  "protect.healthPremium", "protect.healthRenewal"];
+  "protect.healthPremium", "protect.healthRenewal", "plan.route", "plan.useEquity"];
 export const ROLES = /** @type {const} */ (["father", "mother", "self"]);
 
 /** The first day of the month after `today`. @param {string} today */
@@ -49,6 +50,7 @@ export function defaultCase(today) {
     goal: { monthly: 50000, capital: 0, years: 25, keep: false, growth: 0.04, frequency: "monthly" },
     protect: { months: 6, monthlyExpenses: 50000, yearlySupport: 600000, supportYears: 25, loans: 0, setAside: 0, existingCover: 0,
       shareToOthers: 0.5, yearsToRetirement: 30, healthPremium: 0, healthRenewal: start },
+    plan: { route: "parents", useEquity: true },
     defaults: [...DEFAULT_FIELDS],
   };
 }
@@ -82,6 +84,7 @@ export function problems(c) {
   need(pr.monthlyExpenses >= 0, "protect.monthlyExpenses", "Expenses must be 0 or more");
   need(pr.shareToOthers >= 0 && pr.shareToOthers <= 1, "protect.shareToOthers", "The share must be from 0% to 100%");
   if (c.self.hufFormedOn) need(realDay(c.self.hufFormedOn), "self.hufFormedOn", "Enter the date the HUF was formed");
+  if (c.plan.route === "huf") need(!!c.self.hufFormedOn, "plan.route", "The HUF can hold the money only once it is formed");
   return out;
 }
 
@@ -110,7 +113,8 @@ export function parseCase(text) {
   if (c.defaults !== undefined && !(Array.isArray(c.defaults) && c.defaults.every((/** @type {unknown} */ d) => typeof d === "string"))) {
     return { ok: false, reason: "The file's list of default figures isn't readable" };
   }
-  return { ok: true, case: /** @type {Case} */ ({ ...c, defaults: c.defaults ?? [] }) };
+  const plan = c.plan && ["parents", "self", "huf"].includes(c.plan.route) ? { route: c.plan.route, useEquity: c.plan.useEquity !== false } : { route: "parents", useEquity: true };
+  return { ok: true, case: /** @type {Case} */ ({ ...c, plan, defaults: c.defaults ?? [] }) };
 }
 
 /** Marks a field as the family's own figure, no longer the default. @param {Case} c @param {string} path */

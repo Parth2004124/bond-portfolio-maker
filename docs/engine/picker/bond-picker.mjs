@@ -455,7 +455,10 @@ export function pickBonds(x, highs) {
   const { cols, excluded } = columns(x), runs = bandRuns(x.limits);
   // Each band's linear programme bounds what its whole lots can reach, so bands are solved best bound first
   // and a band whose bound can't beat the best whole-lot plan found so far is skipped.
-  const opts = { output_flag: false, time_limit: 20, mip_rel_gap: 1e-6 };
+  // the whole-lot search stops once the best plan found is within Rs 100 of value of the best possible
+  // (registry picker.mip-gap): with two holders' identical columns the proof of the last rupee can take
+  // longer than the time limit, which made a plan's build take 20 seconds
+  const opts = { output_flag: false, time_limit: 20, mip_rel_gap: 1e-6, mip_abs_gap: 100, mip_max_nodes: 2000 };
   const bounded = runs.filter((b) => b.lo <= x.money).map((band) => {
     const res = highs.solve(model(cols, x, band, false), opts);
     return { band, res, bound: res.Status === "Optimal" ? res.ObjectiveValue : -Infinity };
@@ -492,7 +495,7 @@ export function pickBonds(x, highs) {
     reason: !cols.length ? "no bond passed the checks" : leftover < smallest ? "less than the smallest lot of any bond that passed the checks" : "the limits per bond, per issuer and per band leave it over" } : null;
   return { holdings, spent, leftover, leftoverLine, value: best?.value ?? 0, band: best?.band ?? null, proven: best?.proven ?? true, excluded,
     ...(nt ? { needsMet: best !== null && Number.isFinite(cash), startCash: Number.isFinite(cash) ? cash : null, cashCap: nt.cap, firstPayment: nt.firstPayment } : {}),
-    uses: ["picker.limits", "credit.unverified-limits", "picker.sdl-per-state", "picker.lp-switch", "credit.recovery", ...(cols.some((c) => c.o.kind === "fd") ? ["dicgc.limit"] : []), ...(cols.some((c) => c.h.kind === "huf" && hufBid(c.o)) ? ["picker.huf-exchange-bid"] : []), ...(nt ? ["picker.cash-needs"] : [])] };
+    uses: ["picker.limits", "credit.unverified-limits", "picker.sdl-per-state", "picker.lp-switch", "picker.mip-gap", "credit.recovery", ...(cols.some((c) => c.o.kind === "fd") ? ["dicgc.limit"] : []), ...(cols.some((c) => c.h.kind === "huf" && hufBid(c.o)) ? ["picker.huf-exchange-bid"] : []), ...(nt ? ["picker.cash-needs"] : [])] };
 }
 
 /**

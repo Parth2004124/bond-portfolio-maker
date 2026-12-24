@@ -897,6 +897,64 @@
       "source": {
         "title": "Income-tax Act, 2025, section 22(1)(a), as quoted by the fault-finder's recheck of PR #11 (24 Dec 2026); not read here"
       }
+    },
+    {
+      "id": "credit.crisil-fy2026",
+      "label": "CRISIL cumulative default rates the page uses",
+      "value": {
+        "AA": [
+          [
+            3,
+            0.0014
+          ]
+        ],
+        "A": [
+          [
+            3,
+            0.0058
+          ]
+        ],
+        "BBB": [
+          [
+            3,
+            0.0197
+          ]
+        ]
+      },
+      "unit": "share defaulting by the year shown",
+      "kind": "source",
+      "source": {
+        "title": "CRISIL default study FY2026, 3-year cumulative default rates, as quoted in the Family Investment Planner blueprint, module 4 (credit)",
+        "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
+        "checked": "2026-12-24"
+      },
+      "note": "Only the 3-year points are in the blueprint; earlier years are a straight line from 0 and later years rise in proportion (credit.beyond-table). A bond rated by another agency is unverified and left out"
+    },
+    {
+      "id": "credit.aaa-as-aa",
+      "label": "A AAA bond is given AA's default rates",
+      "value": "AA's rates",
+      "unit": "method",
+      "kind": "default",
+      "reason": "The blueprint quotes CRISIL's 3-year rates for AA, A and BBB but not AAA. AAA defaults no more often than AA, so AA's rates overstate a AAA bond's expected loss a little, the cautious side, rather than leaving AAA bonds out as unverified",
+      "source": {
+        "title": "Application plan, step 10",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
+    },
+    {
+      "id": "picker.mip-gap",
+      "label": "How close to the best whole-lot plan the picker's search must get",
+      "value": 100,
+      "unit": "rupees of plan value",
+      "kind": "default",
+      "reason": "The search stops once the plan found is within Rs 100 of value (today's value of its after-tax flows less expected credit loss) of the best possible. A tighter gap made the search hit its 20-second limit with two holders whose columns are alike, for a difference too small to change any purchase that matters",
+      "source": {
+        "title": "Application plan, step 10 (speed measured 24 Dec 2026)",
+        "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
+        "checked": "2026-12-24"
+      }
     }
   ]
 }

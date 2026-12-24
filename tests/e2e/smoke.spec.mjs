@@ -46,3 +46,22 @@ test("the new family page: the first five steps work, keep the case in the brows
   expect(width).toBeLessThanOrEqual((page.viewportSize()?.width ?? 1280) + 1);
   expect(errors).toEqual([]);
 });
+
+test("the plan and what could go wrong, from a made-up offer list", async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("/docs/family/");
+  const set = async (/** @type {string} */ id, /** @type {string} */ v) => {
+    await page.locator(`[id="f-${id}"]`).fill(v);
+    await page.locator(`[id="f-${id}"]`).dispatchEvent("change");
+  };
+  for (const [id, v] of [["people.0.dob", "1958-06-10"], ["people.1.dob", "1962-02-01"], ["people.2.dob", "2004-01-01"], ["goal.years", "5"], ["goal.growth", "0"], ["goal.monthly", "40000"]]) await set(id, v);
+  await page.locator("#offerFile").setInputFiles(new URL("./offers.json", import.meta.url).pathname);
+  await expect(page.locator("#s-plan")).toContainText("8 offers from offers.json");
+  await page.locator("#planGo").click();
+  await expect(page.locator("#planOut")).toContainText("Capital needed:", { timeout: 200_000 });
+  await expect(page.locator("#planOut")).toContainText("What to buy now");
+  await expect(page.locator("#stressOut")).toContainText("The largest corporate issuer defaults");
+  expect(errors).toEqual([]);
+});

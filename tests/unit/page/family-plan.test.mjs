@@ -1,0 +1,100 @@
+// The family page's plan and stress steps (plan step 10): the offer list, the spec the engine is given,
+// and the plan as the page shows it. People, incomes and offers are made up.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { defaultCase, parseCase, caseText } from "../../../docs/family/case.mjs";
+import { readOffers, creditTables, holdersFor, familySpec, summarise, capitalNeeded, incomePossible, stressRows } from "../../../docs/family/plan.mjs";
+import { createRegistry, tax, familySolve } from "../../../docs/engine/index.mjs";
+import { highs } from "../../helpers/picker.mjs";
+import { R26 } from "../../helpers/tax.mjs";
+
+const REG = createRegistry([...JSON.parse(readFileSync(new URL("../../../docs/data/assumptions.json", import.meta.url), "utf8")).entries, ...tax.rulesToEntries(R26)]);
+const OFFERS = readOffers(readFileSync(new URL("../../e2e/offers.json", import.meta.url), "utf8")).offers;
+
+function filled() {
+  const c = defaultCase("2026-12-24");
+  c.people[0].dob = "1958-06-10";
+  c.people[1].dob = "1962-02-01";
+  c.people[2].dob = "2004-01-01";
+  c.people[0].otherIncome = { rent: 100000 };
+  Object.assign(c.goal, { years: 5, growth: 0, monthly: 40000 });
+  return c;
+}
+
+test("the offer list is read in the browser, and an offer that fails a check is left out with the reason", () => {
+  assert.ok(OFFERS.length >= 5);
+  const r = readOffers(JSON.stringify([
+    { id: "ok", issuer: "Alpha", kind: "corporate", rating: "CRISIL AA", agency: "CRISIL", lotFace: 10000, price: 100, coupon: 0.09, frequency: "annual", maturity: "2030-01-01" },
+    { id: "ok", issuer: "Alpha", kind: "corporate", rating: "CRISIL AA", agency: "CRISIL", lotFace: 10000, price: 100, coupon: 0.09, frequency: "annual", maturity: "2030-01-01" },
+    { id: "w", issuer: "W", kind: "warrant", lotFace: 1, price: 1, coupon: 0, frequency: "annual", maturity: "2030-01-01" },
+    { id: "np", issuer: "P", kind: "fd", lotFace: 1000, price: 0, coupon: 0.07, frequency: "quarterly", maturity: "2030-01-01" },
+    { id: "nm", issuer: "M", kind: "fd", lotFace: 1000, price: 100, coupon: 0.07, frequency: "quarterly" },
+    { id: "nf", issuer: "F", kind: "fd", lotFace: 1000, price: 100, coupon: 0.07, frequency: "weekly", maturity: "2030-01-01" },
+    { id: "tb", issuer: "GoI", kind: "tbill", lotFace: 10000, price: 97, coupon: 0.07, frequency: "maturity", maturity: "2027-06-01" },
+    { id: "pc", issuer: "C", kind: "fd", lotFace: 1000, price: 100, coupon: 7, frequency: "quarterly", maturity: "2030-01-01" },
+    { id: "nr", issuer: "R", kind: "corporate", lotFace: 10000, price: 100, coupon: 0.09, frequency: "annual", maturity: "2030-01-01" },
+    { id: "ns", issuer: "S", kind: "sdl", lotFace: 10000, price: 100, coupon: 0.075, frequency: "semiannual", maturity: "2030-01-01" },
+    { id: "", issuer: "X" }, { kind: "fd" }, 5,
+  ]));
+  assert.deepEqual(r.offers.map((o) => o.id), ["ok"]);
+  assert.deepEqual(r.refused.map((x) => x.reason), ["the same id twice", "kind must be one of corporate, gsec, sdl, tbill, fd", "no lot size or price", "no maturity date",
+    "frequency must be one of monthly, quarterly, semiannual, annual, maturity", "a T-bill pays no coupon", "the coupon must be a yearly rate such as 0.09",
+    "a corporate bond needs its rating and agency", "a state loan needs its state", "no id", "no id", "not an offer"]);
+  assert.match(String(readOffers("nope").error), /isn't JSON/);
+  assert.match(String(readOffers("{}").error), /no list of offers/);
+});
+
+test("the credit table is the blueprint's CRISIL points, with AAA at AA's rates", () => {
+  const t = creditTables(REG).CRISIL;
+  assert.deepEqual(t.points.AAA, t.points.AA);
+  assert.deepEqual(t.points.A, [[3, 0.0058]]);
+});
+
+test("the spec: holders for each route, each person's rent after its deduction, and the health premium as yearly costs", () => {
+  const c = filled();
+  assert.deepEqual(holdersFor(c, "parents").map((h) => [h.id, h.otherIncome]), [["father", { slabOther: 70000 }], ["mother", {}]]);
+  assert.deepEqual(holdersFor(c, "self").map((h) => h.id), ["self"]);
+  assert.deepEqual(holdersFor(c, "huf"), [{ id: "huf", kind: "huf", otherIncome: {} }]);
+  c.protect.healthPremium = 30000;
+  const s = familySpec(c, "parents", OFFERS, REG, R26);
+  assert.equal(s.months, 60);
+  assert.equal(s.scssRate, 0.082);
+  assert.equal(s.reinvest, REG.get("plan.reinvest-rate").value);
+  assert.equal(s.picker.limits.dicgc, 500000);
+  assert.deepEqual(s.outflows.map((o) => o.date), ["2028-01-01", "2029-01-01", "2030-01-01", "2031-01-01"]);
+  assert.ok(s.outflows.every((o) => o.label === "Health premium"));
+  // a file saved before the plan step gets the default route
+  const { plan, ...old } = c;
+  const back = parseCase(caseText(/** @type {any} */ (old)));
+  assert.ok(back.ok && back.case.plan.route === "parents" && back.case.plan.useEquity);
+});
+
+test("capital needed: the engine's least capital, the money's places adding up to it, and the income back from it", () => {
+  const spec = familySpec(filled(), "parents", OFFERS, REG, R26);
+  const r = capitalNeeded(spec, highs);
+  assert.equal(r.capital, familySolve.solveFamilyCapital(spec, highs).capital);
+  assert.equal(r.ok, true);
+  const placed = r.lines.reduce((s, l) => s + l.amount, 0);
+  assert.ok(Math.abs(placed - r.capital) < 1, `${placed} vs ${r.capital}`);
+  assert.equal(r.years.length, 5);
+  assert.ok(Math.abs(r.years[0].income - 12 * 40000) < 1);
+  assert.ok(r.buy.length > 0 && r.buy.every((b) => b.lots > 0));
+  for (const u of r.uses) assert.ok(REG.has(u), u);
+  // the other way round: that capital pays at least the income wanted, to within Rs 100
+  const back = incomePossible(spec, highs, r.capital);
+  assert.ok(back.monthly >= 40000 - 100 && back.monthly < 40000 * 1.05, `${back.monthly}`);
+  // what could go wrong, on the same plan
+  const st = stressRows(r.plan);
+  assert.ok(st.rows.some((x) => x.id === "largest-default" && x.applies));
+  assert.ok(st.rows.find((x) => x.id === "equity-fall")?.applies === false);
+  assert.deepEqual(stressRows(null), { rows: [], uses: [] });
+});
+
+test("a capital that pays nothing says so", () => {
+  const spec = familySpec(filled(), "parents", [], REG, R26);
+  const r = incomePossible(spec, highs, 100000);
+  assert.equal(r.ok, false);
+  assert.match(String(r.reason), /No income/);
+  assert.equal(summarise({ ok: false, allocation: {}, warnings: undefined }, spec).lines.length, 0);
+});
