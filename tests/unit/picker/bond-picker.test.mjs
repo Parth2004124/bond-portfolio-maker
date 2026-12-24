@@ -185,3 +185,60 @@ test("a discount bond maturing on the same date a year on is short-term: its gai
   assert.equal(at("2027-12-25"), 10000 - 1000 * 0.13);           // a day later: long-term, the costlier 13%
   assert.ok(picker.netFlows(o, h, "2026-12-24").length === 1);
 });
+
+test("cash needed by date (P9-02): a short option is bought to pay a date that a long bond can't", () => {
+  const tbill = { id: "TB", issuer: "Government of India", kind: /** @type {const} */ ("tbill"), lotFace: 10000, price: 98, coupon: null, frequency: /** @type {const} */ ("maturity"), maturity: "2027-03-24" };
+  const long = corp("L1", "Long Co", 0.1, "2030-12-24", { frequency: "annual" });
+  const needs = [{ date: "2027-03-31", amount: 100000 }];
+  const x = base({ offers: [tbill, long, corp("L2", "Long Two", 0.1, "2030-12-24", { frequency: "annual" }), corp("L3", "Long Three", 0.1, "2030-12-24", { frequency: "annual" })],
+    holders: [holder("p", 0)], money: 300000, needs });
+  const r = picker.pickBonds(x, highs);
+  const t = r.holdings.find((h) => h.id === "TB");
+  assert.ok(t && t.lots >= 10, "the T-bill pays the March need");
+  assert.equal(r.needsMet, true);
+  assert.ok(r.uses.includes("picker.cash-needs"));
+  // without the need, the picker takes only the better-paying long bonds
+  const free = picker.pickBonds({ ...x, needs: undefined }, highs);
+  assert.ok(!free.holdings.some((h) => h.id === "TB"));
+  // the table: the need less the T-bill's maturity grown to the date, start cash capped to needs before the first repayment
+  const { cols } = picker.columns(x);
+  const nt = /** @type {any} */ (picker.needsTable(cols, x));
+  assert.equal(nt.rows.length, 1);
+  assert.equal(nt.firstPayment, "2027-03-24");
+  assert.equal(nt.cap, 0);
+  assert.equal(picker.cashNeeded(nt, cols.map((c) => (c.o.id === "TB" ? 10 : 0))), 0);
+  assert.equal(picker.cashNeeded(nt, cols.map(() => 0)), Infinity);
+  assert.equal(picker.cashNeeded(null, []), 0);
+  const broken = picker.limitBroken(cols, cols.map(() => 0), x, { lo: 0, hi: Infinity, perBond: 1, perIssuer: 1 });
+  assert.equal(broken?.limit, "cash needed by date");
+  // with the cap lifted, start cash can pay it instead, and idle cash still costs the objective
+  const lifted = picker.pickBonds({ ...x, offers: [long], cashCap: Infinity }, highs);
+  assert.equal(lifted.needsMet, true);
+  assert.ok(/** @type {number} */ (lifted.startCash) >= 100000 / 1.1);
+  // too little money for the need: no pick meets it
+  const none = picker.pickBonds({ ...x, money: 50000 }, highs);
+  assert.equal(none.needsMet, false);
+});
+
+test("an SCSS deposit is an option for its own holder only, paid on the scheme's quarter dates", () => {
+  const s = { id: "scss-p", issuer: "SCSS", kind: /** @type {const} */ ("scss"), onlyFor: "p", lotFace: 1000, price: 100, coupon: 0.082, frequency: /** @type {const} */ ("quarterly"), maturity: "2031-12-24", maxLots: 3000 };
+  const f = picker.offerFlows(s, "2026-12-24");
+  assert.equal(f[0].date, "2027-01-01");
+  assert.equal(f.at(-1)?.principal, 1000);
+  assert.equal(picker.veto(s, holder("q", 0), base()), "only its own holder may hold it");
+  assert.equal(picker.veto(s, holder("p", 0), base()), null);
+  assert.equal(picker.lotLoss(s, base()), 0);
+  const r = picker.pickBonds(base({ offers: [s], holders: [holder("p", 0), holder("q", 0)], money: 5000000 }), highs);
+  assert.deepEqual(r.holdings.map((h) => [h.holder, h.lots]), [["p", 3000]]);
+});
+
+test("fixed inflows beside the picker count towards each date after their holder's tax", () => {
+  const long = corp("L1", "Long Co", 0.1, "2030-12-24", { frequency: "annual" });
+  const x = base({ offers: [long], holders: [holder("p", 0.3)], money: 100000, needs: [{ date: "2027-01-31", amount: 7000 }],
+    fixedInflows: [{ date: "2027-01-01", interest: 10000, principal: 0, holder: "p" }, { date: "2027-01-02", interest: 1000, principal: 0, holder: "nobody" }] });
+  const { cols } = picker.columns(x);
+  const nt = /** @type {any} */ (picker.needsTable(cols, x));
+  // 7,000 needed less 7,000 (10,000 after 30%) and 700 (an unknown holder at the highest rate), grown to the date
+  assert.ok(nt.rows[0].rhs < 0 && nt.rows[0].rhs > -800);
+  assert.equal(nt.firstPayment, "2027-01-01");
+});
