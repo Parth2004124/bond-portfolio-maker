@@ -21,6 +21,7 @@ export const STORE_KEY = "family-planner-case-v1";
  *   existingCover: number, shareToOthers: number, yearsToRetirement: number, healthPremium: number, healthRenewal: string }} protect
  * @property {{ route: "parents" | "self" | "huf", useEquity: boolean }} plan  whose name the plan holds the money in, and whether it uses equity
  * @property {string[]} defaults  the fields still at the planner's default; a field leaves the list when it is changed
+ * @property {Record<string, number>} overrides  registry figures the family changed in step 8, by id
  */
 
 /** Fields a new case fills in with the planner's defaults, so the page marks each one (fault-finder P11-01). */
@@ -52,6 +53,7 @@ export function defaultCase(today) {
       shareToOthers: 0.5, yearsToRetirement: 30, healthPremium: 0, healthRenewal: start },
     plan: { route: "parents", useEquity: true },
     defaults: [...DEFAULT_FIELDS],
+    overrides: {},
   };
 }
 
@@ -114,7 +116,8 @@ export function parseCase(text) {
     return { ok: false, reason: "The file's list of default figures isn't readable" };
   }
   const plan = c.plan && ["parents", "self", "huf"].includes(c.plan.route) ? { route: c.plan.route, useEquity: c.plan.useEquity !== false } : { route: "parents", useEquity: true };
-  return { ok: true, case: /** @type {Case} */ ({ ...c, plan, defaults: c.defaults ?? [] }) };
+  const overrides = c.overrides && typeof c.overrides === "object" ? Object.fromEntries(Object.entries(c.overrides).filter(([, v]) => typeof v === "number" && Number.isFinite(v))) : {};
+  return { ok: true, case: /** @type {Case} */ ({ ...c, plan, defaults: c.defaults ?? [], overrides }) };
 }
 
 /** Marks a field as the family's own figure, no longer the default. @param {Case} c @param {string} path */

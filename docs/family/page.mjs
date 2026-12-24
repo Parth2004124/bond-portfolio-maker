@@ -8,6 +8,8 @@ import { defaultCase, problems, parseCase, caseText, touch, STORE_KEY } from "./
 import { personFacts, protect, whoseName } from "./screens.mjs";
 import { rs, pct, esc, day } from "./format.mjs";
 import { readOffers, familySpec, capitalNeeded, incomePossible, stressRows } from "./plan.mjs";
+import { assumptionRows, withOverrides } from "./assumptions.mjs";
+import { nextSteps, mainRisks, staleFigures } from "./report.mjs";
 
 const app = /** @type {HTMLElement} */ (document.getElementById("app"));
 const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -15,7 +17,8 @@ const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toIS
 const [entries, rulesFile] = await Promise.all(["../data/assumptions.json", "../data/tax/2026-27.json"].map((u) => fetch(u).then((r) => r.json())));
 const rules = tax.validateRules(rulesFile);
 const registry = createRegistry([...entries.entries, ...tax.rulesToEntries(rules)]);
-const reinvest = /** @type {number} */ (registry.get("plan.reinvest-rate").value);
+/** The registry with the family's own figures from step 8 in place of the defaults they changed. */
+const reg = () => withOverrides(registry, c.overrides);
 const highs = await loadHighs({ locateFile: (/** @type {string} */ f) => new URL(`../${f}`, import.meta.url).href });
 
 /** The family's own offer list, read from their file and kept only while the page is open. */
@@ -63,13 +66,14 @@ const mark = (/** @type {string} */ kind) => `<span class="mark ${kind === "read
 
 /** The line under a result that names what it was based on. @param {string[]} ids */
 function based(ids) {
-  const list = [...new Set(ids)].filter((id) => registry.has(id)).map((id) => registry.get(id));
+  const list = [...new Set(ids)].filter((id) => reg().has(id)).map((id) => reg().get(id));
   return `<details class="based"><summary>Based on ${list.length} assumption${list.length === 1 ? "" : "s"}</summary><ul>${list.map((e) =>
     `<li>${esc(e.label)} ${mark(e.kind)}${e.source?.checked ? ` <span class="src">checked ${day(e.source.checked)}</span>` : ""}</li>`).join("")}</ul></details>`;
 }
 
 function render() {
   const bad = problems(c), people = c.people, dobOk = people.every((p) => !bad.some((b) => b.field === `${p.id}.dob`));
+  const reinvest = /** @type {number} */ (reg().get("plan.reinvest-rate").value);
   const pr = protect(c, { reinvest });
   const who = dobOk ? whoseName(c, rules, { reinvest }) : null;
   app.innerHTML = `
@@ -115,7 +119,7 @@ function render() {
     ${field("protect.shareToOthers", "Share of salary that goes to the family (%)", { pct: true, step: "5" })}
     ${field("protect.yearsToRetirement", "Years to retirement", { step: "1" })}</div>
     <p>By the family's needs: <b>${rs(pr.cover.needs)}</b>.${fromDefaults(pr.defaultsIn.needs)} ${pr.cover.income !== null ? `By income: <b>${rs(pr.cover.income)}</b>.${fromDefaults(pr.defaultsIn.income)}` : "By income: enter Parth's salary in step 2."}
-      Both are today's value at ${pct(reinvest)} a year ${mark("default")}. No premiums are quoted.</p>
+      Both are today's value at ${pct(reinvest)} a year ${mark(reg().get("plan.reinvest-rate").kind)}. No premiums are quoted.</p>
     <h3>Health cover for the parents</h3><div class="fields">
     ${field("protect.healthPremium", "Yearly premium (₹)", { step: "1000", hint: "0 if not entered yet" })}
     ${field("protect.healthRenewal", "Next renewal", { type: "date" })}</div>
@@ -129,7 +133,7 @@ function render() {
     <label class="f">Whose name the money is held in</label>
     ${seg("plan.route", [["parents", "Each parent, by your gift"], ["self", "Parth"], ["huf", "The HUF"]])}
     ${bad.some((b) => b.field === "plan.route") ? `<div class="problem">${esc(bad.find((b) => b.field === "plan.route")?.message ?? "")}</div>` : ""}
-    <label class="check"><input type="checkbox" data-k="plan.useEquity" ${c.plan.useEquity ? "checked" : ""}> Put what is left after ${registry.get("plan.safe-years").value} years of income in a Nifty 50 index fund ${c.defaults.includes("plan.useEquity") ? mark("default") : ""}</label>
+    <label class="check"><input type="checkbox" data-k="plan.useEquity" ${c.plan.useEquity ? "checked" : ""}> Put what is left after ${reg().get("plan.safe-years").value} years of income in a Nifty 50 index fund ${c.defaults.includes("plan.useEquity") ? mark("default") : ""}</label>
     <label class="f" for="offerFile">Your list of offers <span class="hint">bonds, T-bills, G-secs and FDs you can buy; read in this browser only</span></label>
     <input type="file" id="offerFile" accept=".json,application/json">
     <p class="hint">${offers.error ? esc(offers.error) : offers.name ? `${offers.list.length} offers from ${esc(offers.name)}${offers.refused.length ? `; ${offers.refused.length} left out: ${esc(offers.refused.map((r) => `${r.id} (${r.reason})`).join("; "))}` : ""}.` : "No list loaded: the plan can use SCSS, cash and the index fund only."}</p>
@@ -138,7 +142,13 @@ function render() {
     ${bad.length ? `<p class="problem">Fill in the steps above first: ${esc(bad.map((b) => b.message).join("; "))}.</p>` : ""}
     <div id="planOut">${planOut()}</div></section>
 
-  <section class="step panel" id="s-stress"><h2>7. What could go wrong</h2><div id="stressOut">${stressOut()}</div></section>`;
+  <section class="step panel" id="s-stress"><h2>7. What could go wrong</h2><div id="stressOut">${stressOut()}</div></section>
+
+  <section class="step panel" id="s-assumptions"><h2>8. Assumptions and sources</h2>
+    <p class="lead">Every figure the results above used. A default or a sourced figure can be changed here; it is then marked as your figure wherever it is used. Work the plan out again after a change.</p>
+    ${assumptionsTable([...pr.uses, ...(who?.uses ?? []), ...(last?.result?.uses ?? []), ...(last?.stress?.uses ?? []), "plan.reinvest-rate", "equity.return", "scss.rate", "credit.recovery", "plan.safe-years"])}</section>
+
+  <section class="step panel report" id="s-report"><h2>9. Report and next steps</h2>${reportOut()}</section>`;
 }
 
 /** A note that a result is built from figures still at the planner's default. @param {string[]} paths */
@@ -190,6 +200,39 @@ function planOut() {
     ${r.excluded.length ? `<details class="based"><summary>${r.excluded.length} offer and holder pairs left out</summary><ul>${r.excluded.map((/** @type {any} */ e) => `<li>${esc(e.id)} for ${esc(label(e.holder))}: ${esc(e.reason)}</li>`).join("")}</ul></details>` : ""}
     ${based(r.uses ?? [])}`;
 }
+/** The assumptions table, with an input for each figure that can be changed. @param {string[]} ids */
+function assumptionsTable(ids) {
+  const rows = assumptionRows(reg(), ids, today);
+  const asPct = (/** @type {any} */ r) => /a year|share|rate/.test(r.unit) && Math.abs(r.raw) < 1;
+  return `<div class="scroll"><table class="t"><thead><tr><th>Figure</th><th>Value</th><th>Kind</th><th>Source</th></tr></thead><tbody>${rows.map((r) => `<tr>
+    <td>${esc(r.label)}${r.stale ? ` <span class="mark reading">out of date since ${esc(day(/** @type {string} */ (r.validTo)))}</span>` : ""}</td>
+    <td>${r.editable ? `<input type="number" step="any" data-ov="${esc(r.id)}" ${asPct(r) ? "data-pct" : ""} aria-label="${esc(r.label)}" value="${asPct(r) ? +(r.raw * 100).toFixed(4) : r.raw}">${asPct(r) ? " %" : ""}` : esc(r.value)}
+      <div class="hint">${esc(r.unit)}${r.replaces ? `; was ${esc(r.replaces)} <button type="button" class="ghost" data-reset="${esc(r.id)}">Use the default</button>` : ""}</div></td>
+    <td>${mark(r.kind)}</td>
+    <td>${r.source ? (r.url ? `<a href="${esc(r.url)}" rel="noopener">${esc(r.source)}</a>` : esc(r.source)) : esc(r.why ?? "")}${r.checked ? `<div class="src">checked ${esc(day(r.checked))}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+/** The report: a summary for the family, for the browser's print to PDF. */
+function reportOut() {
+  if (!last || last.error || !last.result) return `<p class="hint">Work out the plan first.</p>`;
+  const r = last.result, steps = nextSteps(c, r), risks = mainRisks(last.stress);
+  const stale = staleFigures(assumptionRows(reg(), [...(r.uses ?? []), ...(last.stress?.uses ?? []), "plan.reinvest-rate", "equity.return", "scss.rate", "credit.recovery", "plan.safe-years"], today));
+  const riskLine = (/** @type {any} */ x) => `${esc(x.id === "worst" ? `Worst case, all together (${x.label.replace(/^Worst case: /, "")})` : x.label)}: ${
+    x.ok ? `the plan survives, with ${rs(x.margin ?? 0)} to spare` : x.firstShortfall ? `cash runs short from ${esc(day(x.firstShortfall))}` : `ends ${rs(-(x.margin ?? 0))} short of the target`}`;
+  const who = { parents: "each parent, by Parth's gift", self: "Parth's own name", huf: "the HUF" }[c.plan.route];
+  return `<p><button type="button" class="ghost" id="printReport">Print or save as PDF</button></p>
+    <div class="printable">
+    <p class="hint">Family Investment Planner, ${esc(day(today))}. Draft, not reviewed: not tax or legal advice.</p>
+    <p class="bigfig">${last.direction === "need" ? `Capital needed: ${rs(r.capital)}` : `Income it can pay: ${rs(r.monthly)} a month`}</p>
+    <p>${last.direction === "need" ? `For ${rs(c.goal.monthly)} a month after tax` : `From ${rs(c.goal.capital)}`}, for ${c.goal.years} years, ${c.goal.keep ? "keeping the capital" : "using the capital up"}${c.goal.growth > 0 ? `, rising ${pct(c.goal.growth)} a year` : ""}, held in ${esc(who)}.</p>
+    ${last.forCase !== caseText(c) ? `<div class="stop">The case has changed since this plan was worked out.</div>` : ""}
+    <h3>Where the money goes</h3><table class="t"><tbody>${r.lines.map((/** @type {any} */ l) => `<tr><td>${esc(l.label)}</td><td class="r num">${rs(l.amount)}</td></tr>`).join("")}</tbody></table>
+    ${stale.length ? `<div class="stop">Out of date on ${esc(day(today))}: ${stale.map((x) => `${esc(x.label)} (good to ${esc(day(x.validTo))})`).join("; ")}. Enter the current figure in step 8 and work the plan out again.</div>` : ""}
+    <h3>Main risks</h3>${risks.length ? `<ul class="reasons">${risks.slice(0, 5).map((x) => `<li>${riskLine(x)}</li>`).join("")}</ul>` : "<p>The plan survives every stress case.</p>"}
+    <h3>Next steps</h3><ol class="reasons">${steps.map((x) => `<li>${esc(x.text)}${x.ca ? ` ${mark("reading")}` : ""}</li>`).join("")}</ol>
+    </div>`;
+}
+
 /** @param {string} id */
 const label = (id) => c.people.find((p) => p.id === id)?.label ?? (id === "huf" ? "The HUF" : id);
 
@@ -199,20 +242,20 @@ function stressOut() {
   return `<p class="lead">Each case is run month by month on the same plan. "Short" means a month whose cash would run out.</p>
     <div class="scroll"><table class="t"><thead><tr><th>Case</th><th>Survives</th><th class="r">Left at the end, against the target</th><th>First month short</th></tr></thead><tbody>${s.rows.map((/** @type {any} */ x) =>
       `<tr><td>${esc(x.label)}</td><td>${x.applies ? (x.ok ? "Yes" : "No") : `does not apply: ${esc(x.why ?? "")}`}</td><td class="r num ${x.applies && x.margin < 0 ? "neg" : ""}">${x.applies ? rs(x.margin) : "-"}</td><td>${x.firstShortfall ? day(x.firstShortfall) : "-"}</td></tr>`).join("")}</tbody></table></div>
-    <p class="hint">Not modelled yet: a parent dying mid-plan, on the page (the engine's case is in review).</p>${based(s.uses)}`;
+    ${based(s.uses)}`;
 }
 
 function workOut() {
   const forCase = caseText(c);
   try {
-    const spec = familySpec(c, c.plan.route, offers.list, registry, rules, { useEquity: c.plan.useEquity });
+    const spec = familySpec(c, c.plan.route, offers.list, reg(), rules, { useEquity: c.plan.useEquity });
     /** @type {any} */
     const result = c.direction === "need" ? capitalNeeded(spec, highs) : incomePossible(spec, highs, c.goal.capital);
     if (result.ok === false && c.direction === "have") throw new Error(result.reason);
-    last = { forCase, result, stress: stressRows(result.plan), direction: c.direction };
+    last = { forCase, result, stress: stressRows(result.plan, reg(), Object.fromEntries(c.people.map((p) => [p.id, p.label]))), direction: c.direction };
   } catch (e) {
     last = { forCase, result: null, stress: null, direction: c.direction,
-      error: `No plan works with these options: ${/** @type {Error} */ (e).message}. With only SCSS and cash, the safe part can't pay a rising income until SCSS repays after 5 years; a list with bonds, FDs or T-bills maturing through the first ${registry.get("plan.safe-years").value} years helps.` };
+      error: `No plan works with these options: ${/** @type {Error} */ (e).message}. With only SCSS and cash, the safe part can't pay a rising income until SCSS repays after 5 years; a list with bonds, FDs or T-bills maturing through the first ${reg().get("plan.safe-years").value} years helps.` };
   }
   render();
   document.getElementById("s-plan")?.scrollIntoView();
@@ -220,6 +263,8 @@ function workOut() {
 
 app.addEventListener("click", (e) => {
   const t = /** @type {HTMLElement} */ (e.target);
+  if (t.id === "printReport") { window.print(); return; }
+  if (t.dataset.reset) { delete c.overrides[t.dataset.reset]; save(); render(); return; }
   if (t.id !== "planGo") return;
   const b = /** @type {HTMLButtonElement} */ (t);
   b.disabled = true;
@@ -229,6 +274,12 @@ app.addEventListener("click", (e) => {
 
 app.addEventListener("change", async (e) => {
   const t = /** @type {HTMLInputElement} */ (e.target), path = t.dataset.k;
+  if (t.dataset.ov) {
+    const v = Number(t.value) / ("pct" in t.dataset ? 100 : 1);
+    if (t.value !== "" && Number.isFinite(v)) c.overrides[t.dataset.ov] = v; else delete c.overrides[t.dataset.ov];
+    save(); render();
+    return;
+  }
   if (t.id === "offerFile") {
     const f = t.files?.[0];
     if (f) { const r = readOffers(await f.text()); offers = { list: r.offers, name: f.name, refused: r.refused, error: r.error ?? "" }; render(); }

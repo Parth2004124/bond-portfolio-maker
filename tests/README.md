@@ -10,7 +10,7 @@ Everything here runs on every pull request (`.github/workflows/test.yml`). Nothi
 | `property/` | Seeded random tests of rules that must always hold | `npm test` |
 | `e2e/` | One browser smoke test of each page, on desktop and phone width | `npm run e2e` |
 | `test_planner.py` | The Python bond picker, kept as a cross-check | `python -m pytest -q tests/test_planner.py` |
-| `check_math.mjs` | The first version's 48 checks, kept until their modules are rebuilt | `npm run test:legacy` |
+| `check_math.mjs` | The small bond planner's 21 tax checks (the first family page's checks went with it) | `npm run test:legacy` |
 
 `npm run coverage` runs the same Node tests and fails if line coverage of `docs/engine` falls below 95%.
 `npm run typecheck` checks the JSDoc types in the engine.

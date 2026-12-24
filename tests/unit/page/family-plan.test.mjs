@@ -89,6 +89,27 @@ test("capital needed: the engine's least capital, the money's places adding up t
   assert.ok(st.rows.some((x) => x.id === "largest-default" && x.applies));
   assert.ok(st.rows.find((x) => x.id === "equity-fall")?.applies === false);
   assert.deepEqual(stressRows(null), { rows: [], uses: [] });
+  // the one-parent case (R1-21): each parent in turn, with two parents holding the money
+  const withDeath = stressRows(r.plan, REG, { father: "Father", mother: "Mother" });
+  const deaths = withDeath.rows.filter((x) => x.id.startsWith("one-parent-"));
+  assert.deepEqual(deaths.map((x) => x.id), ["one-parent-father", "one-parent-mother"]);
+  assert.ok(deaths.every((x) => x.applies && typeof x.ok === "boolean" && Number.isFinite(x.margin)));
+  assert.match(deaths[0].label, /Father dies on 1 Jan 2028; Mother holds everything from then/);
+  assert.ok(withDeath.rows.findIndex((x) => x.id === "one-parent-mother") < withDeath.rows.findIndex((x) => x.id === "worst"));
+  assert.ok(withDeath.uses.includes("plan.death-case") && withDeath.uses.every((u) => REG.has(u)));
+  // one holder: the case doesn't apply, and says why
+  const solo = capitalNeeded(familySpec(filled(), "self", OFFERS, REG, R26), highs);
+  assert.equal(stressRows(solo.plan, REG).rows.find((x) => x.id === "one-parent")?.why, "the money isn't held by two parents");
+});
+
+test("no income needs only the emergency fund, and very small and very large capitals give finite answers", () => {
+  const spec = familySpec(filled(), "parents", OFFERS, REG, R26);
+  const none = capitalNeeded({ ...spec, monthly: 0 }, highs);
+  assert.ok(Math.abs(none.capital - 6 * 50000) <= 1, `the emergency fund alone: ${none.capital}`);
+  for (const capital of [400000, 500000000]) {
+    const r = incomePossible(spec, highs, capital);
+    assert.ok(Number.isFinite(r.monthly) && r.monthly >= 0, `${capital}: ${r.monthly}`);
+  }
 });
 
 test("a capital that pays nothing says so", () => {
