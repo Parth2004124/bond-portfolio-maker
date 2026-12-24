@@ -1,0 +1,23 @@
+{
+  "id": "tax.rounded.bond-gain-in-total-income-P-06",
+  "module": "tax/holder",
+  "inputs": {
+    "taxYear": "2026-27",
+    "kind": "individual",
+    "regime": "new",
+    "ageBand": "below60",
+    "income": {
+      "slabOther": 1100003,
+      "bondLong": 200004
+    }
+  },
+  "expected": {
+    "taxRounded": 78000
+  },
+  "tolerance": 0,
+  "rounded": true,
+  "working": "Total income 13,00,007 rounds to 13,00,010 (the Rs 3 goes to slab income): slab 50,000.60 + 12.5% of 2,00,004 = 25,000.50; 75,001.10 x 1.04 = 78,001.14, rounded to 78,000",
+  "workedBy": "hand, by the app builder; for the fault-finder to re-work",
+  "source": "fault-finder review of PRs #2 and #3 (P-06)",
+  "status": "active"
+}

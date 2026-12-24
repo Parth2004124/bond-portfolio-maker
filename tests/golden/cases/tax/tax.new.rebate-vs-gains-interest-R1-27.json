@@ -8,7 +8,7 @@
     "ageBand": "below60",
     "income": {
       "slabOther": 1100000,
-      "equityLTCG": 200000
+      "equityLong": 200000
     }
   },
   "expected": {
@@ -19,5 +19,5 @@
   "working": "Total income 13L: slab 50,000 + 9,375 on the gain = 59,375 x 1.04; relief cannot bind",
   "workedBy": "hand, from the slab tables (blueprint)",
   "source": "blueprint, fault round 1 (R1-27)",
-  "status": "waiting"
+  "status": "active"
 }

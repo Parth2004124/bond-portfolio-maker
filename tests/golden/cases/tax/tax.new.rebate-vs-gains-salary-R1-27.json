@@ -9,7 +9,7 @@
     "income": {
       "slabOther": 0,
       "salaryOrPension": 1100000,
-      "equityLTCG": 200000
+      "equityLong": 200000
     }
   },
   "expected": {
@@ -20,5 +20,5 @@
   "working": "Total income 10.25L + 2L = 12.25L > 12L, so no rebate; costliest of three relief readings is no relief: 42,500 + 9,375 = 51,875 x 1.04",
   "workedBy": "hand, from the slab tables (blueprint)",
   "source": "blueprint, fault round 1 (R1-27); CA to confirm the reading",
-  "status": "waiting"
+  "status": "active"
 }
