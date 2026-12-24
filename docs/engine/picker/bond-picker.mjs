@@ -111,6 +111,17 @@ const issuerKey = (o) => creditIssuerKey(o) ?? o.issuer;
 const BAND_ORDER = ["AAA", "AA", "A", "BBB", "BB", "B", "C", "D"];
 const rateIn = (/** @type {PickerHolder} */ h, /** @type {string} */ ty) => h.slabRate[ty] ?? h.slabRate.default ?? 0;
 
+// An HUF can't use RBI Retail Direct, which is for individuals, but can buy T-bills and G-secs at the
+// auction's average price by a non-competitive bid through an exchange from its own demat account, Rs 10,000
+// to Rs 2 crore face per security (registry picker.huf-exchange-bid; Parth's decision on fault-finder P9-04).
+// Selling early is not confirmed for it, so such a line is held to maturity, as every pick here is.
+export const HUF_BID = { min: 10000, max: 20000000,
+  note: "Bought by a non-competitive bid through an exchange from the HUF's own demat account. Check with your broker first that it takes the bid for an HUF, and what it charges. Hold it to maturity: selling early isn't confirmed for an HUF." };
+const hufBid = (/** @type {Offer} */ o) => o.kind === "tbill" || o.kind === "gsec";
+/** The most lots a column may hold: the lots on offer, the money, and an HUF's exchange-bid ceiling. */
+const maxLotsOf = (/** @type {{ o: Offer, h: PickerHolder, cost: number }} */ c, /** @type {number} */ money) =>
+  Math.floor(Math.min(c.o.maxLots ?? Infinity, money / c.cost, c.h.kind === "huf" && hufBid(c.o) ? HUF_BID.max / c.o.lotFace : Infinity));
+
 /**
  * Why an offer can't be held by this holder in this plan, or null.
  * @param {Offer} o @param {PickerHolder} h @param {PickerInput} x
@@ -120,7 +131,8 @@ export function veto(o, h, x) {
   if (o.maturity <= x.settle) return "already matured";
   if (o.onlyFor && o.onlyFor !== h.id) return "only its own holder may hold it";
   if (o.maturity > x.horizon) return "matures after the last date the plan needs the money";
-  if (h.kind === "huf" && o.kind !== "corporate" && o.kind !== "fd") return "an HUF can't buy government securities through RBI Retail Direct";
+  if (h.kind === "huf" && o.kind === "sdl") return "an HUF's exchange bid in version 1 covers T-bills and G-secs, not SDLs";
+  if (h.kind === "huf" && hufBid(o) && o.lotFace < HUF_BID.min) return `an HUF's exchange bid starts at Rs ${HUF_BID.min.toLocaleString("en-IN")} face, more than one lot here`;
   if (o.kind === "fd" && !((x.limits.dicgc ?? 0) > 0)) return "no deposit insurance limit given for FDs";
   if (o.kind === "corporate") {
     const band = ratingBand(o.rating);
@@ -246,10 +258,15 @@ function needsRows(cols, x, needs) {
     return { date: f.date, amount: f.principal + f.interest * (1 - (h ? rateIn(h, taxYearOf(f.date)) : tauMax)) };
   });
   const dates = [...new Set(needs.map((n) => n.date))].filter((d) => d > x.settle).sort();
+  // start cash sits in savings until it is spent, so it grows at the cash rate after tax in these rows; an
+  // option's flows are reinvested at the reinvestment rate after tax, as the projection reinvests them
+  // (fault-finder P9-02 and P9-03). The projection grows all cash at the reinvestment rate, so a pick that
+  // meets these rows has a little to spare there
+  const cashRho = (x.cashRate ?? 0.03) * (1 - tauMax);
   const rows = dates.map((t) => ({
     date: t,
     a: flows.map((fl) => fl.filter((f) => f.date <= t).reduce((s, f) => s + f.amount * grow(f.date, t), 0)),
-    g: grow(x.settle, t),
+    g: (1 + cashRho) ** (daysBetween(x.settle, t) / 365),
     rhs: needs.filter((n) => n.date <= t).reduce((s, n) => s + n.amount * grow(n.date, t), 0) - fixed.filter((f) => f.date <= t).reduce((s, f) => s + f.amount * grow(f.date, t), 0),
   }));
   // the first repayment any option or fixed inflow makes: before it, coupons alone rarely pay an income
@@ -257,7 +274,7 @@ function needsRows(cols, x, needs) {
     .filter((d) => d > x.settle).sort()[0] ?? "9999-12-31";
   const cap = x.cashCap ?? needs.filter((n) => n.date < first).reduce((s, n) => s + n.amount, 0);
   // a rupee kept as cash to the last need date, against the same rupee at the reinvestment rate
-  const last = dates[dates.length - 1] ?? x.settle, cashRho = (x.cashRate ?? 0.03) * (1 - tauMax);
+  const last = dates[dates.length - 1] ?? x.settle;
   const idleCost = 1 - ((1 + cashRho) / (1 + rho)) ** (daysBetween(x.settle, last) / 365);
   return { rows, cap, rho, firstPayment: first, idleCost };
 }
@@ -309,7 +326,7 @@ function model(cols, x, band, integer) {
   for (const r of fdRooms(cols, x)) L.push(` fd_${safe(r.holder)}_${safe(r.bank)}: ${sum(r.in)} <= ${num(r.room * U)}`);
   for (const st of new Set(cols.filter((c) => c.o.kind === "sdl").map((c) => c.o.state ?? "?"))) L.push(` sdl_${safe(st)}: ${sum((c) => c.o.kind === "sdl" && (c.o.state ?? "?") === st)} <= ${num(x.limits.sdlPerState * (x.capBase ?? x.money) * U)}`);
   L.push("Bounds");
-  cols.forEach((c, j) => L.push(` 0 <= x${j} <= ${Math.floor(Math.min(c.o.maxLots ?? Infinity, x.money / c.cost))}`));
+  cols.forEach((c, j) => L.push(` 0 <= x${j} <= ${maxLotsOf(c, x.money)}`));
   // a band runs up to Rs 1 below its top, a margin the solver's tolerance can't cross
   if (C) L.push(` ${num(band.lo * U)} <= C <= ${Number.isFinite(band.hi) ? num((band.hi - 1) * U) : "+inf"}`);
   if (nt) L.push(` 0 <= R <= ${Number.isFinite(nt.cap) ? num(nt.cap) : "+inf"}`);
@@ -331,7 +348,7 @@ export function limitBroken(cols, lots, x, band) {
   const total = (/** @type {(c: typeof cols[number]) => boolean} */ f) => cols.reduce((a, c, j) => a + (f(c) ? amt[j] : 0), 0);
   const isCorp = (/** @type {{ o: Offer }} */ c) => c.o.kind === "corporate";
   const C = total(isCorp);
-  if (lots.some((n, j) => !Number.isInteger(n) || n < 0 || n > (cols[j].o.maxLots ?? Infinity))) return { limit: "whole lots on offer", cut: () => true };
+  if (lots.some((n, j) => !Number.isInteger(n) || n < 0 || n > maxLotsOf(cols[j], Infinity))) return { limit: "whole lots on offer", cut: () => true };
   if (total(() => true) > x.money + tol) return { limit: "budget", cut: () => true };
   for (const h of x.holders) if (h.money !== undefined && total((c) => c.h.id === h.id) > h.money + tol) return { limit: `money of ${h.id}`, cut: (c) => c.h.id === h.id };
   // a band runs up to Rs 1 below its top
@@ -463,7 +480,8 @@ export function pickBonds(x, highs) {
     if (!best || value > best.value + 1e-9) best = { lots, value, band, proven };
   }
   const lots = best?.lots ?? cols.map(() => 0);
-  const holdings = cols.map((c, j) => ({ id: c.o.id, holder: c.h.id, issuer: c.o.issuer, kind: c.o.kind, lots: lots[j], amount: lots[j] * c.cost, value: lots[j] * c.value }))
+  const holdings = cols.map((c, j) => ({ id: c.o.id, holder: c.h.id, issuer: c.o.issuer, kind: c.o.kind, lots: lots[j], amount: lots[j] * c.cost, value: lots[j] * c.value,
+    ...(c.h.kind === "huf" && hufBid(c.o) ? { note: HUF_BID.note } : {}) }))
     .filter((h) => h.lots > 0);
   const spent = holdings.reduce((a, h) => a + h.amount, 0), leftover = x.money - spent;
   // the start cash the needs call for, within the left-over money
@@ -474,7 +492,7 @@ export function pickBonds(x, highs) {
     reason: !cols.length ? "no bond passed the checks" : leftover < smallest ? "less than the smallest lot of any bond that passed the checks" : "the limits per bond, per issuer and per band leave it over" } : null;
   return { holdings, spent, leftover, leftoverLine, value: best?.value ?? 0, band: best?.band ?? null, proven: best?.proven ?? true, excluded,
     ...(nt ? { needsMet: best !== null && Number.isFinite(cash), startCash: Number.isFinite(cash) ? cash : null, cashCap: nt.cap, firstPayment: nt.firstPayment } : {}),
-    uses: ["picker.limits", "credit.unverified-limits", "picker.sdl-per-state", "picker.lp-switch", "credit.recovery", ...(cols.some((c) => c.o.kind === "fd") ? ["dicgc.limit"] : []), ...(nt ? ["picker.cash-needs"] : [])] };
+    uses: ["picker.limits", "credit.unverified-limits", "picker.sdl-per-state", "picker.lp-switch", "credit.recovery", ...(cols.some((c) => c.o.kind === "fd") ? ["dicgc.limit"] : []), ...(cols.some((c) => c.h.kind === "huf" && hufBid(c.o)) ? ["picker.huf-exchange-bid"] : []), ...(nt ? ["picker.cash-needs"] : [])] };
 }
 
 /**

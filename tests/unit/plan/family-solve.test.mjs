@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { familySolve, family, plan, picker, allocate as al } from "../../../docs/engine/index.mjs";
+import { familySolve, family, plan, picker, stress, allocate as al } from "../../../docs/engine/index.mjs";
 import { highs, LIMITS, TABLES, corp, base, holder } from "../../helpers/picker.mjs";
 import { R26 } from "../../helpers/tax.mjs";
 
@@ -31,13 +31,19 @@ const HUF30 = [{ id: "h", kind: "huf", otherIncome: { slabOther: 3000000 } }];
 const PARTH = [{ id: "p", kind: "individual", dob: "2004-01-01", otherIncome: { salaryOrPension: 1100000 } }];
 
 test("required behaviour 1: first guesses of 5%, 9% and 15% give the same capital within Rs 1", () => {
-  for (const [s, expected, settles] of /** @type {Array<[any, number, boolean]>} */ ([[spec(PARENT, { keep: true }), 7406530, true], [spec(HUF30), 2910902, false]])) {
+  for (const [s, expected, settles] of /** @type {Array<[any, number, boolean]>} */ ([[spec(PARENT, { keep: true }), 7467553, true], [spec(HUF30), 2931199, false]])) {
     const got = [0.05, 0.09, 0.15].map((guess) => familySolve.solveFamilyCapital(s, highs, { guess }));
     for (const r of got) {
       assert.ok(Math.abs(r.capital - got[0].capital) <= 1, `${r.capital} vs ${got[0].capital}`);
       // the HUF's rounds swing between two picks; the page says so and shows both, and the scan down still
       // finds the same least capital from every guess
       assert.equal(r.settled, settles);
+      // the HUF buys T-bills by an exchange bid (Parth's decision on P9-04), each line with the broker note
+      if (!settles) {
+        assert.ok(/** @type {any[]} */ (r.plan.pick?.holdings).some((h) => h.kind === "tbill" && h.note === picker.HUF_BID.note));
+        assert.ok(r.plan.warnings.some((/** @type {string} */ w) => /check with your broker first/.test(w)));
+        assert.ok(/** @type {number} */ (r.plan.cashShare) < 0.1);
+      }
       if (!settles) assert.equal(r.lastTwo?.length, 2);
       assert.equal(r.plan.ok, true);
       assert.ok(r.plan.run?.rows.every((row) => row.cash >= -0.005));
@@ -51,14 +57,14 @@ test("required behaviour 1: first guesses of 5%, 9% and 15% give the same capita
 test("the least capital (P9-01): Rs 1 less fails, and no capital on a Rs 50,000 grid from 70% of it works", () => {
   const s = spec(PARTH, { monthly: 30000, months: 120 });
   const r = familySolve.solveFamilyCapital(s, highs, { guess: 0.09 });
-  assert.equal(r.capital, 2781510);
+  assert.equal(r.capital, 2781608);
   assert.equal(familySolve.withReserve(s, highs, r.capital - 1).plan.ok, false);
   for (let c = Math.ceil(r.capital * 0.7 / 50000) * 50000; c < r.capital; c += 50000) assert.equal(familySolve.withReserve(s, highs, c).plan.ok, false, `Rs ${c} works`);
 });
 
 test("a use-up plan is laddered, not left in cash (P9-02): T-bills and bonds pay the income on its dates", () => {
   const r = familySolve.solveFamilyCapital(spec(PARENT, { monthly: 100000 }), highs, { guess: 0.09 });
-  assert.equal(r.capital, 5575299);
+  assert.equal(r.capital, 5621350);
   assert.ok(r.plan.cashShare < 0.1, `cash ${r.plan.cashShare}`);
   assert.equal(r.reserve, 0);
   const ids = /** @type {any[]} */ (r.plan.pick?.holdings).map((h) => h.id);
@@ -67,13 +73,15 @@ test("a use-up plan is laddered, not left in cash (P9-02): T-bills and bonds pay
   assert.ok(!ids.includes("scss-f"));
   assert.ok(!r.plan.warnings.some((/** @type {string} */ w) => /cash/.test(w)));
   // a parent who keeps the capital holds SCSS through the picker
-  const keep = familySolve.buildFamilyPlan(spec(PARENT, { keep: true }), highs, 7406530);
+  const keep = familySolve.buildFamilyPlan(spec(PARENT, { keep: true }), highs, 7467553);
   assert.ok(/** @type {any[]} */ (keep.pick?.holdings).some((h) => h.id === "scss-f" && h.lots > 2000));
   assert.equal(keep.projection?.holdings?.find((h) => h.kind === "scss")?.scss?.deposit, /** @type {any[]} */ (keep.pick?.holdings).find((h) => h.id === "scss-f").amount);
 });
 
 test("with too few options to meet the dates, cash fills the gap and the plan says so", () => {
-  const p = familySolve.buildFamilyPlan(spec(PARENT, { monthly: 100000, picker: { offers: THIN, creditTables: TABLES, recovery: 0.3, limits: { ...LIMITS, dicgc: 500000 } } }), highs, 5600000);
+  const p = familySolve.buildFamilyPlan(spec(PARENT, { monthly: 100000, picker: { offers: THIN, creditTables: TABLES, recovery: 0.3, limits: { ...LIMITS, dicgc: 500000 } } }), highs, 6600000);
+  // start cash is counted at the savings rate, so with no short options the plan needs about Rs 10 lakh more
+  assert.equal(familySolve.buildFamilyPlan(spec(PARENT, { monthly: 100000, picker: { offers: THIN, creditTables: TABLES, recovery: 0.3, limits: { ...LIMITS, dicgc: 500000 } } }), highs, 6400000).ok, false);
   assert.ok(p.warnings?.some((w) => /more is held as cash at the start/.test(w)));
   assert.ok(p.warnings?.some((w) => /of the safe part is cash/.test(w)));
   assert.ok(/** @type {number} */ (p.cashShare) > 0.5);
@@ -86,7 +94,7 @@ test("the reserve covers only the months before the holdings first pay, and a pl
   assert.equal(familySolve.reserveNeeded(x), 20000);
   assert.equal(familySolve.reserveNeeded({ ...x, pool: { ...x.pool, opening: 20000 } }), 0);
   assert.equal(familySolve.reserveCap({ ...x, holdings: [] }), 120000);
-  const w = familySolve.withReserve(spec(PARENT, { keep: true }), highs, 7406530);
+  const w = familySolve.withReserve(spec(PARENT, { keep: true }), highs, 7467553);
   assert.equal(w.reserve, 0);
   assert.equal(w.plan.ok, true);
 });
@@ -142,4 +150,21 @@ test("a reserve larger than the safe part comes out of equity", () => {
   assert.equal(a.reserve, 2000000);
   assert.equal(a.equity, 8000000);
   assert.equal(a.scss, 0);
+});
+
+test("with equity, the safe part alone pays k years of income through a 59% fall in year 1 (P9-03)", () => {
+  const r = familySolve.solveFamilyCapital(spec(PARENT, { keep: true, months: 120 }), highs, { guess: 0.09 });
+  assert.equal(r.plan.ok, true);
+  assert.ok(/** @type {number} */ (r.plan.allocation.equity) > 0, "the plan holds equity");
+  const p = /** @type {any} */ (r.plan.projection);
+  const fall = plan.project(stress.equityFallFirstYear(p, 0.59));
+  // no month runs short and no equity is sold to pay the income: the refill waits for a year that gains
+  assert.equal(fall.firstShortfall ?? null, null);
+  assert.ok(fall.rows.every((row) => row.cash >= -0.005));
+  assert.equal(/** @type {any[]} */ (fall.equitySales).filter((v) => v.reason === "dry").length, 0);
+  assert.ok(/** @type {any[]} */ (fall.equitySales).every((v) => v.date > "2027-03-31"));
+  // the stress case reports the kept capital's shortfall at the end, which the page shows
+  const c = stress.stressCases(p).cases.find((q) => q.id === "equity-fall");
+  assert.equal(c?.applies, true);
+  assert.equal(c?.firstShortfall ?? null, null);
 });

@@ -20,6 +20,9 @@ BANDS = ["AAA", "AA", "A", "BBB", "BB", "B", "C", "D"]
 SOVEREIGN = {"gsec", "tbill", "sdl"}
 
 
+
+HUF_BID_MIN, HUF_BID_MAX = 10000, 20000000
+
 def held_more_than_12_months(bought: str, sold: str) -> bool:
     """Sold after the same date a year on (the engine's heldMoreThan12Months; 29 Feb rolls to 28 Feb)."""
     b = d(bought)
@@ -120,7 +123,9 @@ def columns(case: dict) -> list[dict]:
         for h in case["holders"]:
             if o["maturity"] <= case["settle"] or o["maturity"] > case["horizon"]:
                 continue
-            if h["kind"] == "huf" and o["kind"] != "corporate":
+            # an HUF buys T-bills and G-secs by an exchange bid, Rs 10,000 to Rs 2 crore face per security,
+            # but no SDLs (registry picker.huf-exchange-bid)
+            if h["kind"] == "huf" and (o["kind"] == "sdl" or (o["kind"] in ("tbill", "gsec") and o["lotFace"] < HUF_BID_MIN)):
                 continue
             if unverified(o, case) and "unverifiedHaircut" not in case:
                 continue
@@ -165,7 +170,8 @@ def solve_band(cols: list[dict], case: dict, lo: float, hi: float, per_bond: flo
             add(c * np.array([1.0 if x["unv"] and issuer_key(x["o"]) == key else 0.0 for x in cols]), -np.inf, lim["perIssuer"] * case.get("capBase", case["money"]))
     for st in {x["o"].get("state") for x in cols if x["o"]["kind"] == "sdl"}:
         add(c * np.array([1.0 if x["o"]["kind"] == "sdl" and x["o"].get("state") == st else 0.0 for x in cols]), -np.inf, case["limits"]["sdlPerState"] * case.get("capBase", case["money"]))
-    upper = np.array([min(x["o"].get("maxLots", np.inf), np.floor(case["money"] / x["cost"])) for x in cols])
+    upper = np.array([min(x["o"].get("maxLots", np.inf), np.floor(case["money"] / x["cost"]),
+                          np.floor(HUF_BID_MAX / x["o"]["lotFace"]) if x["h"]["kind"] == "huf" and x["o"]["kind"] in ("tbill", "gsec") else np.inf) for x in cols])
     res = milp(-np.array([x["value"] for x in cols]), constraints=LinearConstraint(np.array(rows), lb, ub),
                integrality=np.ones(n), bounds=Bounds(np.zeros(n), upper), options={"mip_rel_gap": 1e-9})
     if res.status != 0:
