@@ -3,5 +3,7 @@
  "as_of": "2026-10-01",
  "source_url": "https://www.businesstoday.in/personal-finance/story/small-savings-scheme-interest-rates-unchanged-for-q3-fy27-check-ppf-scss-ssy-rates-558892-2026-09-30",
  "entered_by": "app builder, from the registry's scss.rate (Oct-Dec 2026 quarter; the Ministry of Finance notification itself not yet read)",
- "basis": "Oct to Dec 2026 quarter"
+ "basis": "Oct to Dec 2026 quarter",
+ "valid_to": "2026-12-31",
+ "source_kind": "a news report, not the Finance Ministry notice; replace it from the notice for Jan to Mar 2027, due about 31 Dec 2026"
 }

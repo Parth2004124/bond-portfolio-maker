@@ -124,6 +124,14 @@ def test_by_hand_files_in_the_repo_pass_their_checks():
         body = open(os.path.join(ROOT, "docs", "data", "feeds", "by-hand", f"{kind}.json"), encoding="utf-8").read()
         r = byhand.read(kind, body, NOW)
         assert r.method == "by-hand" and r.source_url.startswith("https://")
+    # the SCSS rate is from a news report and good only to its quarter's end
+    scss_body = open(os.path.join(ROOT, "docs", "data", "feeds", "by-hand", "scss-rate.json"), encoding="utf-8").read()
+    r = byhand.read("scss-rate", scss_body, NOW)
+    assert "news report" in r.label and any("Finance Ministry notice" in c for c in r.checks)
+    with pytest.raises(core.FeedError, match="quarter ended on 2026-12-31"):
+        byhand.read("scss-rate", scss_body, "2027-01-01T09:00:00+05:30")
+    with pytest.raises(core.FeedError, match="valid_to"):
+        byhand.read("scss-rate", json.dumps({**json.loads(scss_body), "valid_to": None}), NOW)
     with pytest.raises(core.FeedError, match="outside"):
         byhand.read("cpi", json.dumps({"value": 0.6, "as_of": "2026-11-30", "source_url": "https://x", "entered_by": "me"}), NOW)
     with pytest.raises(core.FeedError, match="https"):
@@ -306,6 +314,10 @@ def test_a_clean_run_publishes_itself_and_a_failed_test_stages_it(origin):
     failing = _one_run(clone(), {"g": lambda now: [rec("gsec.10y", 0.0735)]}, "5", tests=[f"{sys.executable} -c raise SystemExit(1)"])
     assert failing["outcome"] == "staged" and "tests: False" in " ".join(failing["log"])
     assert _main_file(bare, "latest.json")["records"]["gsec.10y"]["value"] == 0.0730
+    # clean feeds whose tests fail count toward the two-failures stop
+    assert _main_file(bare, "state.json") == {"failedCleanRuns": 1, "selfPublishStopped": False}
+    again = _one_run(clone(), {"g": lambda now: [rec("gsec.10y", 0.0735)]}, "5b", tests=[f"{sys.executable} -c raise SystemExit(1)"])
+    assert again["outcome"] == "staged" and _main_file(bare, "state.json") == {"failedCleanRuns": 2, "selfPublishStopped": True}
 
 
 def test_a_run_that_changes_code_is_never_published(origin):

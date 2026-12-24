@@ -7,7 +7,8 @@ decisions 7 and 10, 23 Dec 2026), kept here so the tests can run it against a re
   once, and both guards run again on the rebased commit before it is pushed (fault-finder F10-03).
 - Anything else is pushed to its own data-refresh branch for Parth's merge. Its state file alone (the count
   of runs in a row that failed the clean check) is then committed on top of main and pushed there, after
-  the same guards, so the next run reads the count (fault-finder F10-01). That commit changes nothing else,
+  guard (a) for that one file, so the next run reads the count (fault-finder F10-01). A run whose feeds were clean but
+  whose tests or paths guard failed counts too. That commit changes nothing else,
   so a held figure never reaches main this way.
 
 To undo a self-published refresh, revert its commit; nothing here rewrites history.
@@ -15,6 +16,7 @@ To undo a self-published refresh, revert its commit; nothing here rewrites histo
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shlex
 import subprocess
@@ -84,11 +86,21 @@ def publish(repo: str, clean: bool, run_id: str, day: str, commands: list[str], 
     git(repo, "fetch", remote, "main")
     git(repo, "checkout", "-q", "--detach", f"{remote}/main")
     git(repo, "checkout", run_commit, "--", STATE)
+    if clean:
+        # the feeds were clean but a guard failed: that counts toward the two-failures stop too
+        state_path = os.path.join(repo, STATE)
+        before = json.loads(git(repo, "show", f"{remote}/main:{STATE}").stdout or "{}")
+        n = before.get("failedCleanRuns", 0) + 1
+        with open(state_path, "w", encoding="utf-8") as f:
+            json.dump({"failedCleanRuns": n, "selfPublishStopped": before.get("selfPublishStopped", False) or n >= 2}, f, indent=1)
+            f.write("\n")
     if git(repo, "diff", "--cached", "--quiet", check=False).returncode == 0 and git(repo, "diff", "--quiet", check=False).returncode == 0:
         return {"outcome": "staged", "branch": branch, "state": "unchanged", "log": log}
     git(repo, "add", STATE)
     git(repo, "commit", "-q", "-m", f"Data refresh {day} (run {run_id}): count of runs that failed the clean check")
-    state_ok = only_data(repo, [STATE])[0] and tests_pass(repo, commands) and push_main(repo, commands, [STATE], remote, log)
+    # this commit changes only the state file on top of main, so guard (a) is checked and the tests are not
+    # run on it: a run whose tests failed must still be counted
+    state_ok = only_data(repo, [STATE])[0] and push_main(repo, [], [STATE], remote, log)
     log.append("The state file was recorded on main." if state_ok else "The state file could not be recorded on main; reset it there by hand.")
     return {"outcome": "staged", "branch": branch, "state": "recorded" if state_ok else "not recorded", "log": log}
 
