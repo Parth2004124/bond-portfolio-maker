@@ -90,3 +90,39 @@ test("gross for net: the least gross in either regime, across the rebate and the
   near(big - tax.taxUnder({ kind: "individual", ageBand: "below60", income: { slabOther: big } }, "new", R26).tax, 2e7, 0.01);
   assert.throws(() => solve.grossForNet({ targetNet: -1, regime: "new", ageBand: "below60" }, R26), /0 or more/);
 });
+
+test("P6-01: keeping the capital with a rising income needs the years to the plan's end age", () => {
+  assert.throws(() => solve.solveCapital({ timing: "month-end", growth: 0.04, yield: 0.09, keep: true, tax: false, monthly: 50000 }), /end age/);
+  const c30 = solve.solveCapital({ timing: "month-end", years: 30, growth: 0.04, yield: 0.09, keep: true, tax: false, monthly: 50000 }).capital;
+  const c3 = solve.solveCapital({ timing: "month-end", years: 3, growth: 0.04, yield: 0.09, keep: true, tax: false, monthly: 50000 }).capital;
+  assert.ok(c30 > c3 * 1.3, `${c30} vs ${c3}`);                        // the longer run needs much more
+  assert.equal(solve.solveCapital({ timing: "month-end", yield: 0.09, keep: true, tax: false, monthly: 50000 }).capital > 0, true);   // flat: 3 years is enough
+});
+
+test("P6-03: a least root on the rebate's knife edge is flagged with the robust figure beside it, rounded up", () => {
+  const month = solve.solveCapital({ timing: "month-end", yield: 0.09, keep: true, tax: T(), monthly: 100000 });
+  const e = /** @type {NonNullable<typeof month.edge>} */ (month.edge);
+  assert.ok(e);
+  near(e.least, 100000 / (1.09 ** (1 / 12) - 1), 0.05);
+  assert.equal(Number.isInteger(e.robust), true);
+  assert.ok(e.robust > 14700000 && e.robust < 14730000, `${e.robust}`);   // the fault-finder's 10,000-step scan: 1,47,30,000
+  for (const d of [0, 1000, 10000, 100000]) assert.equal(solve.works({ timing: "month-end", yield: 0.09, keep: true, tax: T() }, e.robust + d, 100000), true);
+  assert.equal(solve.works({ timing: "month-end", yield: 0.09, keep: true, tax: T() }, e.robust - 1000, 100000), false);
+  assert.ok(e.shortfallJustAbove > 0);
+  assert.match(e.note, /robust/);
+  const year = solve.solveCapital({ timing: "year-end", yield: 0.09, keep: true, tax: T(), monthly: 100000 }).edge;
+  assert.ok(year && year.robust > 14150000 && year.robust < 14160000);   // the first version's second root, now shown as the safe figure
+  // away from any edge there is no flag
+  assert.equal(solve.solveCapital({ timing: "month-end", yield: 0.09, keep: true, tax: T(), monthly: 30000 }).edge, null);
+  assert.equal(solve.solveCapital({ timing: "month-end", yield: 0.09, keep: true, tax: false, monthly: 30000 }).edge, null);
+});
+
+test("P6-04: candidate points use the holder's other income as the tax engine counts it, after the standard deduction", () => {
+  // pension of 11,75,000: 11,00,000 after the new regime's 75,000 deduction, so 12 lakh is reached with
+  // 1,00,000 of plan interest: at 9%, year end, a capital of 11,11,111.11
+  const s = { timing: /** @type {const} */ ("year-end"), yield: 0.09, keep: true, tax: T({ otherIncome: { salaryOrPension: 1175000 } }), monthly: 5000 };
+  const c = solve.candidateCapitals(s, 5000, 5e6);
+  assert.ok(c.some((x) => Math.abs(x - 1111111.11) < 0.01), "the exact edge is a candidate");
+  const r = solve.solveCapital(s).capital;
+  leastByScan(s, r, 0);
+});

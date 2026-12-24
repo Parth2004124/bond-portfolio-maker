@@ -11,6 +11,8 @@
 import { project } from "./project.mjs";
 import { taxYearOf } from "../core/dates.mjs";
 import { taxUnder } from "../tax/holder.mjs";
+import { rulesFor } from "../tax/rules.mjs";
+import { ageBand } from "../tax/age.mjs";
 
 /**
  * @typedef {import("./project.mjs").Holding} Holding
@@ -22,7 +24,7 @@ import { taxUnder } from "../tax/holder.mjs";
  * @property {"month-end" | "year-end"} timing  "year-end" is the identity model for hand-worked cases
  * @property {number} [years]                  how long the income runs; with keep and no years, 3 years
  *   monthly (a full tax cycle with its filing) or 1 year at year end, which repeats unchanged
- *   (registry: plan.keep-horizon)
+ *   (registry: plan.keep-horizon). A rising income needs years, to the plan's end age
  * @property {number} [growth]                 the yearly rise in the income
  * @property {number} yield                    effective annual rate the money earns
  * @property {boolean} keep                    keep the capital, or use it up by the end
@@ -39,6 +41,8 @@ function horizon(s) {
     return s.years;
   }
   if (!s.keep) throw new Error("Using the capital up needs a number of years");
+  // a rising income eats into a kept capital later, so 3 years would understate it (fault P6-01)
+  if ((s.growth ?? 0) > 0) throw new Error("Keeping the capital with a rising income needs the number of years to the plan's end age");
   return s.timing === "year-end" ? 1 : 3;
 }
 
@@ -84,7 +88,7 @@ function taxEdges(files, taxYears) {
  * in the capital when tax is left out, so two runs give each year's line, and each edge gives one capital.
  * @param {Spec} s @param {number} monthly @param {number} hi
  */
-function candidateCapitals(s, monthly, hi) {
+export function candidateCapitals(s, monthly, hi) {
   if (!s.tax) return [];
   const t = s.tax;
   const noTax = { ...s, tax: /** @type {false} */ (false) };
@@ -111,16 +115,30 @@ function candidateCapitals(s, monthly, hi) {
     for (const h of t.holders) {
       const share = t.owners[h.id] ?? 0;
       if (!share) continue;
-      const other = Object.values(h.otherIncome ?? {}).reduce((a, b) => a + b, 0);
+      const others = otherTotals(h, key.includes("-") ? key : taxYearOf(s.start ?? DEFAULT_START), t.files);
       const fixed = (s.holdings ?? []).filter((g) => g.owner === h.id).flatMap((g) => g.flows)
         .filter((f) => !key.includes("-") || taxYearOf(f.date) === key).reduce((a, f) => a + f.interest, 0);
-      for (const e of edges) {
+      for (const e of edges) for (const other of others) {
         const c = ((e - other - fixed) / share - base) / slope;
         if (c > 0 && c < hi) out.push(c);
       }
     }
   }
   return out;
+}
+
+/**
+ * A holder's other income as the tax engine counts it towards the rebate and surcharge lines, in each
+ * regime: salary or pension after the standard deduction, gains included (fault P6-04).
+ * @param {Holder} h @param {string} taxYear @param {any[]} files
+ */
+function otherTotals(h, taxYear, files) {
+  const income = h.otherIncome ?? {};
+  if (!Object.values(income).some((v) => v > 0)) return [0];
+  const rules = rulesFor(taxYear, files);
+  const band = h.kind === "huf" ? undefined : h.dob ? ageBand(h.dob, taxYear).ageBand : h.ageBand;
+  const who = /** @type {any} */ ({ kind: h.kind, ageBand: band, income });
+  return [...new Set([taxUnder(who, "new", rules).totalIncome, taxUnder(who, "old", rules).totalIncome])];
 }
 
 /**
@@ -155,8 +173,29 @@ export function solveCapital(s) {
     hi *= 2;
   }
   const grid = Array.from({ length: 40 }, (_, k) => hi * 2 ** (-k / 4)).filter((c) => c > 1);
-  const capital = leastWorking(ok, 0, hi, [...grid, ...candidateCapitals(s, s.monthly, hi)], Math.max(0.01, hi * 1e-13));
-  return { capital, check: project(toProjection(s, capital, s.monthly)) };
+  const cands = [...grid, ...candidateCapitals(s, s.monthly, hi)];
+  const capital = leastWorking(ok, 0, hi, cands, Math.max(0.01, hi * 1e-13));
+  return { capital, check: project(toProjection(s, capital, s.monthly)), edge: knifeEdge(ok, capital, hi, cands, s) };
+}
+
+/**
+ * Whether the least capital sits on a knife edge (fault P6-03): it works, but Rs 1,000 more doesn't,
+ * as at exactly Rs 12 lakh of interest, where any more falls inside the rebate's relief zone. Then the
+ * page shows the robust figure beside it: the least capital above the gap that works, with every
+ * Rs 1,000 step above it working too, and how far the plan falls short just above the least root.
+ * Figures are rounded up to the rupee, never down.
+ * @param {(c: number) => boolean} ok @param {number} least @param {number} hi @param {number[]} cands @param {Spec & { monthly: number }} s
+ * @returns {null | { least: number, robust: number, shortfallJustAbove: number, note: string }}
+ */
+function knifeEdge(ok, least, hi, cands, s) {
+  if (least <= 0 || ok(least + 1000)) return null;
+  hi = Math.max(hi, 2 * least);
+  for (let i = 0; !ok(hi) && i < 60; i++) hi *= 2;
+  let robust = Math.ceil(leastWorking(ok, least + 1000, hi, cands, 0.01));
+  for (let i = 0; i < 50 && ![1000, 5000, 10000, 50000].every((d) => ok(robust + d)); i++) robust = Math.ceil(leastWorking(ok, robust + 1000, hi, cands, 0.01));
+  const above = project(toProjection(s, least + 1000, s.monthly));
+  return { least, robust, shortfallJustAbove: Math.max(0, above.target - above.final),
+    note: "The least capital works only at exactly this figure: a little more puts the income inside the rebate's relief zone, where tax takes slightly more than the extra. Plan on the robust figure." };
 }
 
 /**

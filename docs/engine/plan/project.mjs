@@ -24,6 +24,8 @@ import { tdsForYear, canFileNilDeclaration, advanceTax } from "../tax/tds.mjs";
  * @property {Flow[]} flows
  * @property {IncomeKind} taxKind
  * @property {{ id: string, kind: "bond" | "deposit" | "government", security?: string }} [payer]  for TDS; none means no TDS
+ * @property {number} [startValue]  what the holding is worth at the start (its price, or face for one bought at par);
+ *   default: the principal it still has to repay. Counts in the capital a kept plan must keep
  *
  * @typedef {object} Holder
  * @property {string} id
@@ -45,7 +47,7 @@ import { tdsForYear, canFileNilDeclaration, advanceTax } from "../tax/tds.mjs";
  * @property {"month" | "year"} period
  * @property {{ monthly: number, growth?: number, keep: boolean, target?: number }} income
  *   growth: the yearly rise in the income; keep: the money left at the end must be at least the target
- *   (default: the opening cash)
+ *   (default: the opening cash plus the holdings' value at the start)
  * @property {{ opening: number, rate: number, owners?: Record<string, number> }} pool
  *   rate: effective annual reinvestment rate; owners: each holder's share of the pool and its interest
  * @property {Holding[]} [holdings]
@@ -168,9 +170,14 @@ function cash(x, ends, byPeriod, taxAt, taxAfter) {
   const last = ends[ends.length - 1];
   const principalLeft = (x.holdings ?? []).reduce((a, h) => a + h.flows.filter((f) => f.date > last).reduce((s, f) => s + f.principal, 0), 0);
   const final = pool + principalLeft - taxAfter;
-  const target = x.income.keep ? (x.income.target ?? x.pool.opening) : 0;
+  const target = x.income.keep ? (x.income.target ?? x.pool.opening + startValue(x)) : 0;
   const kept = final >= target - KEEP_EPS;
   return { ok: shortfall < 0 && kept, firstShortfall: shortfall < 0 ? null : rows[shortfall].date, minCash, final, target, taxAfterEnd: taxAfter, rows, booked };
+}
+
+/** The holdings' value at the start: each one's startValue, or the principal it still has to repay. @param {ProjectionInput} x */
+export function startValue(x) {
+  return (x.holdings ?? []).reduce((a, h) => a + (h.startValue ?? h.flows.filter((f) => f.date > x.start).reduce((s, f) => s + f.principal, 0)), 0);
 }
 
 /**

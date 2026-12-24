@@ -147,3 +147,18 @@ test("a tax amount flipping across the advance-tax threshold never settles: the 
   assert.equal(r.ok, false);
   assert.ok(Math.abs(r.lastTwo[0] - r.lastTwo[1]) > 1);
 });
+
+test("P6-02: a kept plan must keep the holdings' value too, not only the opening cash", () => {
+  // Rs 1 lakh of cash and a Rs 10 lakh 9% bond paying yearly, Rs 8,500 a month for 36 months
+  const bond = { id: "b", owner: "p", taxKind: /** @type {const} */ ("slabOther"), flows: [
+    { date: "2027-03-31", interest: 90000, principal: 0 }, { date: "2028-03-31", interest: 90000, principal: 0 },
+    { date: "2029-03-31", interest: 90000, principal: 0 }, { date: "2030-03-31", interest: 90000, principal: 1000000 }] };
+  const run = (/** @type {number} */ m, /** @type {any} */ h = bond) => plan.project(base({ start: "2026-04-01", periods: 36, income: { monthly: m, keep: true }, pool: { opening: 100000, rate: 0.09 }, holdings: [h] }));
+  const r = run(8500);
+  assert.equal(r.target, 1100000);
+  assert.ok(r.final < r.target);
+  assert.equal(r.ok, false);
+  assert.equal(run(7000).ok, true);                                    // 84,000 a year out of 90,000 plus the cash's interest
+  assert.equal(run(8500, { ...bond, startValue: 950000 }).target, 1050000);   // a bond bought below face counts at its price
+  assert.equal(plan.startValue({ start: "2026-04-01", holdings: [bond] }), 1000000);
+});
