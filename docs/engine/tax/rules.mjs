@@ -10,7 +10,7 @@ const REQUIRED = ["new.slabs", "old.exemption", "old.slabs", "rebate.new", "reba
 
 /**
  * @typedef {{ value: any, unit: string, source: string, label: string, reading?: boolean, note?: string }} Rule
- * @typedef {{ taxYear: string, law: string, checked: string, sources: Record<string, {title: string, url?: string, checked: string, level?: string, readBy?: string}>, rules: Record<string, Rule> }} RulesFile
+ * @typedef {{ taxYear: string, law: string, checked: string, sources: Record<string, {title: string, url?: string, checked: string, level?: string, readBy?: string, singleSource?: boolean}>, rules: Record<string, Rule> }} RulesFile
  */
 
 /**
@@ -83,7 +83,7 @@ export function rulesToEntries(file) {
     return {
       id: `tax.${file.taxYear}.${id}`, label: r.label, value: r.value, unit: r.unit,
       kind: r.reading ? "reading" : "source", caPoint: r.reading ? true : undefined,
-      source: { title: s.title, url: s.url, checked: s.checked }, sourceLevel: s.level, readBy: s.readBy, note: r.note,
+      source: { title: s.title, url: s.url, checked: s.checked }, sourceLevel: s.level, singleSource: s.singleSource === true ? true : undefined, readBy: s.readBy, note: r.note,
     };
   });
 }

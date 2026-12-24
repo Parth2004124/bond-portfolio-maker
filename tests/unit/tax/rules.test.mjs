@@ -40,4 +40,8 @@ test("every rule becomes a valid registry entry, readings marked for the CA", ()
   assert.equal(reg.get("tax.2026-27.rebate.relief-with-gains").kind, "reading");
   assert.equal(reg.get("tax.2026-27.rebate.relief-with-gains").caPoint, true);
   assert.equal(reg.get("tax.2026-27.new.slabs").kind, "source");
+  assert.equal(reg.get("tax.2026-27.new.slabs").sourceLevel, "primary");
+  // the one rule resting on a single secondary source says so, so the page can ask for confirmation
+  assert.equal(reg.get("tax.2026-27.standard-deduction").singleSource, true);
+  assert.equal(reg.get("tax.2026-27.cess").singleSource, undefined);
 });
