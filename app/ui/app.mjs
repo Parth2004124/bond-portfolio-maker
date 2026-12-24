@@ -395,11 +395,19 @@ function vData() {
 }
 
 const RENDER = { overview: vOverview, family: vFamily, goal: vGoal, protect: vProtect, whose: vWhose, plan: vPlan, bonds: vBonds, stress: vStress, assumptions: vAssumptions, report: vReport, data: vData };
+// Replacing the screen removes a focused input, and Chromium then fires its change (and blur) event in the
+// middle of the replacement; a second render from that event fails. So a render started while one is running
+// is skipped: the running one already reflects the case.
+let rendering = false;
 function render() {
-  const at = /** @type {keyof typeof RENDER} */ (location.hash.slice(1) || "overview");
-  const fn = RENDER[at] ?? vOverview;
-  header();
-  main.innerHTML = `<div class="view on" id="v-${at}">${fn()}</div>`;
+  if (rendering) return;
+  rendering = true;
+  try {
+    const at = /** @type {keyof typeof RENDER} */ (location.hash.slice(1) || "overview");
+    const fn = RENDER[at] ?? vOverview;
+    header();
+    main.innerHTML = `<div class="view on" id="v-${at}">${fn()}</div>`;
+  } finally { rendering = false; }
 }
 
 // ---------- events ----------
@@ -433,6 +441,7 @@ main.addEventListener("input", (e) => {
 });
 main.addEventListener("change", async (e) => {
   const t = /** @type {HTMLInputElement} */ (e.target), path = t.dataset.k;
+  if (rendering) return;
   if (t.dataset.bv && t.dataset.bv !== "q") { /** @type {any} */ (bondsView)[t.dataset.bv] = t.value; bondsView.page = 0; render(); return; }
   if (t.id === "importCase") { const f = t.files?.[0]; if (f) { const r = parseCase(await f.text()); if (r.ok) { c = r.case; save(); render(); } else alert(r.reason); } return; }
   if (t.dataset.ov) {
