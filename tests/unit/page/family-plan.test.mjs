@@ -10,7 +10,7 @@ import { highs } from "../../helpers/picker.mjs";
 import { R26 } from "../../helpers/tax.mjs";
 
 const REG = createRegistry([...JSON.parse(readFileSync(new URL("../../../docs/data/assumptions.json", import.meta.url), "utf8")).entries, ...tax.rulesToEntries(R26)]);
-const OFFERS = readOffers(readFileSync(new URL("../../e2e/offers.json", import.meta.url), "utf8")).offers;
+const OFFERS = readOffers(readFileSync(new URL("../../fixtures/made-up-offers.json", import.meta.url), "utf8")).offers;
 
 function filled() {
   const c = defaultCase("2026-12-24");

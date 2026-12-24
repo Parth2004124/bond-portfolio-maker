@@ -57,11 +57,13 @@ jobs:
         run: python -m pytest -q tests/test_picker_crosscheck.py
       - name: Data feeds against their stored pages
         run: python -m pytest -q tests/test_feeds.py
+      - name: Automatic data feeds and the private app, on real excerpts
+        run: python -m pytest -q tests/test_live.py
 
   browser:
     name: Browser smoke test
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0

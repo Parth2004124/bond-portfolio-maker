@@ -102,7 +102,8 @@ details summary{cursor:pointer;color:var(--mu)}
 .facts{color:var(--mu);font-size:12px;margin-top:8px}
 .pager{display:flex;gap:6px;align-items:center;margin-top:8px;color:var(--mu)}
 @media(max-width:1050px){.grid2{grid-template-columns:1fr}.grid3{grid-template-columns:1fr 1fr}}
-@media(max-width:700px){.grid3{grid-template-columns:1fr}.kpis{margin:0;width:100%}.kpi{flex:1 1 50%;min-width:0}.big{font-size:23px}
+@media(max-width:700px){.grid3{grid-template-columns:1fr}.kpis{margin:0;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;border-top:1px solid var(--ln)}
+  .kpi{flex:0 0 auto;min-width:0;padding:4px 12px}.kpi:first-child{border-left:0}.kpi b{font-size:13px}.brand{padding:8px 12px}header.top{position:static}.big{font-size:23px}
   main{padding:6px}.pb{padding:10px}.seg{display:flex}.seg label{flex:1 1 auto}
   table.stack thead{display:none}table.stack tr{display:block;border-bottom:1px solid var(--ln);padding:6px 0}
   table.stack td{display:flex;justify-content:space-between;gap:10px;border:0;padding:3px 4px}

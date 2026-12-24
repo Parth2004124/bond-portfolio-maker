@@ -22,7 +22,8 @@ self.onmessage = async (ev) => {
     const { rules, registry, highs } = await ready;
     const reg = withOverrides(registry, overrides ?? {});
     const end = dates.addMonths(c.start, 12 * c.goal.years);
-    let n = START, result = null, p = null;
+    /** @type {any} */ let result = null;
+    let n = START, p = null;
     for (let round = 0; round < 4; round++) {
       p = pool(offers, { settle: c.start, end, corporate: n });
       self.postMessage({ progress: `Searching ${p.offers.length} securities${p.corporate ? `, ${p.corporate} of them corporate bonds from ${p.issuers} issuers` : ""}…` });

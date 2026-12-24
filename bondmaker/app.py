@@ -40,8 +40,9 @@ mimetypes.add_type("application/wasm", ".wasm")
 class State:
     """The app's memory between requests: the last universe, and the settings file."""
 
-    def __init__(self, home: Path, port: int, read=sources.read_all, quote=upstox.quotes, fetch_page=None):
+    def __init__(self, home: Path, port: int, read=sources.read_all, quote=upstox.quotes, fetch_page=None, fixture: Path | None = None):
         self.home, self.port = home, port
+        self.fixture = fixture
         self.cache = home / "cache"
         self.read, self.quote = read, quote
         self.fetch_page = fetch_page or _fetch_page
@@ -79,6 +80,8 @@ class State:
                 "redirect": self.redirect}
 
     def build(self, refresh: bool = False) -> dict:
+        if self.fixture:  # tests and screenshots: a universe read earlier, with nothing fetched
+            return {**json.loads(self.fixture.read_text()), "upstox": self.upstox_state()}
         with self.lock:
             if self.universe and not refresh and time.time() - self.built_at < 900:
                 return self.universe
@@ -107,6 +110,8 @@ class State:
 
     def check_links(self, urls: list[str]) -> dict:
         """Each direct link's state, checked once a week."""
+        if self.fixture:
+            return {}
         p = self.cache / "links.json"
         try:
             known = json.loads(p.read_text())
@@ -119,6 +124,9 @@ class State:
             k = known.get(u)
             if not k or now - k["at"] > 7 * 86400:
                 status, body = self.fetch_page(u)
+                if status == 0:  # no answer at all (offline, or the site was down): left unchecked, asked again next time
+                    out[u] = {"checked": None, "kind": "direct", "url": u}
+                    continue
                 k = {"at": now, **L.check({"platform": "", "url": u, "kind": "direct"}, status, body)}
                 known[u] = k
             out[u] = {"checked": k.get("checked"), "kind": k.get("kind"), "url": k.get("url")}
@@ -243,8 +251,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="The family planner, on this computer only")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--home", default=os.environ.get("FAMILY_PLANNER_HOME", str(Path.home() / ".family-planner")))
+    ap.add_argument("--fixture", help="tests only: serve a universe saved earlier instead of reading the sources")
     a = ap.parse_args(argv)
-    state = State(Path(a.home), a.port)
+    state = State(Path(a.home), a.port, fixture=Path(a.fixture) if a.fixture else None)
     srv = ThreadingHTTPServer(("127.0.0.1", a.port), make_handler(state))
     print(f"Family planner: open http://127.0.0.1:{a.port}  (Ctrl+C to stop). Data and settings: {a.home}")
     try:

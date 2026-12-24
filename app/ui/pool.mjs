@@ -1,7 +1,8 @@
 // @ts-check
 // Which of the day's buyable offers the plan considers. The full list can hold thousands of bonds; the
 // whole-lot search is quick with a few dozen. So the pool keeps, without anyone choosing:
-//   - government securities and T-bills that mature within the plan: the best yield for each kind and year
+//   - every government security and T-bill that matures within the plan (a few dozen trade each day; thinning
+//     them to one a year made the whole-lot search slower, not faster: 7 s a search against 0.5 s)
 //   - corporate bonds rated by an agency the engine has a default table for, best yield first, at most two
 //     per issuer, starting with `corporate` of them
 // When the plan leaves money as cash because the caps on one bond or one issuer bind, the worker calls
@@ -40,9 +41,7 @@ export function pool(offers, o) {
       corp.push({ x, y });
       continue;
     }
-    const key = `${x.kind}-${x.kind === "tbill" ? x.maturity.slice(0, 7) : x.maturity.slice(0, 4)}`;
-    const had = gov.get(key);
-    if (!had || y > had.y) gov.set(key, { x, y });
+    gov.set(x.id, { x, y });
   }
   corp.sort((a, b) => b.y - a.y);
   const perIssuer = new Map(), picked = [];

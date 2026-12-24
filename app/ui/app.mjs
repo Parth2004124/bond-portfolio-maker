@@ -125,7 +125,7 @@ const fundLinks = () => [{ platform: "Zerodha Coin", url: "https://coin.zerodha.
   { platform: "Groww mutual funds", url: "https://groww.in/mutual-funds", kind: "search", search: "Nifty 50 index fund direct growth" }];
 
 async function checkLinks() {
-  const urls = [...new Set(buys().flatMap((b) => b.availableOn.filter((/** @type {any} */ l) => l.kind === "direct").map((/** @type {any} */ l) => l.url)))].filter((u) => !(u in linkState));
+  const urls = [...new Set(buys().flatMap((/** @type {any} */ b) => b.availableOn.filter((/** @type {any} */ l) => l.kind === "direct").map((/** @type {any} */ l) => l.url)))].filter((u) => !(u in linkState));
   if (!urls.length) return;
   try {
     const r = await fetch("/api/links", { method: "POST", headers: { "Content-Type": "application/json", "X-Planner": KEY }, body: JSON.stringify({ urls }) });
@@ -175,7 +175,9 @@ function vOverview() {
       <div><small>Held by</small><b>${{ parents: "the parents", self: "Parth", huf: "the HUF" }[c.plan.route]}</b></div>
     </div>
     ${allocBar(r.lines)}
-    ${last && last.forCase !== caseText(c) ? `<div class="note">The inputs have changed since this plan was worked out.</div>` : ""}` : `<div class="empty"><b>No plan yet</b>${setup.length ? "Fill in the family's dates of birth first." : "Everything needed is in: work the plan out."}</div>`;
+    ${last && last.forCase !== caseText(c) ? `<div class="note">The inputs have changed since this plan was worked out.</div>` : ""}` : `<ol class="steps"><li><span><a href="#family">Family</a>: each person's date of birth and income ${setup.some((b) => /dob/.test(b.field)) ? "" : "✓"}</span></li>
+      <li><span><a href="#goal">Goal</a>: the income wanted, or the money held (defaults are marked)</span></li>
+      <li><span>Work out the plan: it searches today's ${universe ? universe.offers.length : ""} buyable securities</span></li></ol>`;
   const risks = last?.stress ? mainRisks(last.stress).slice(0, 4) : [];
   return `<div class="grid2"><div class="col">
     ${panel("Your plan at a glance", `${plan}
@@ -278,7 +280,7 @@ function vPlan() {
   if (last.error) return panel("The plan", `<div class="stop">${esc(last.error)}</div><button class="go" data-act="plan">Try again</button>`);
   const r = last.result, list = buys();
   const eq = r.lines.find((/** @type {any} */ l) => l.label === "Nifty 50 index fund");
-  const rows = [...list.map((b) => `<tr><td data-l="What"><b>${esc(b.name)}</b><div class="hint">${esc(KIND[/** @type {keyof typeof KIND} */ (b.kind)] ?? b.kind)}${b.offer?.isin ? ` · ${esc(b.offer.isin)}` : ""}${b.offer?.priceKind ? ` · price: ${esc(b.offer.priceKind)}, ${esc(b.offer.source.split(";").pop()?.trim() ?? "")}` : ""}</div>${b.note ? `<div class="hint amb">${esc(b.note)}</div>` : ""}</td>
+  const rows = [...list.map((/** @type {any} */ b) => `<tr><td data-l="What"><b>${esc(b.name)}</b><div class="hint">${esc(KIND[/** @type {keyof typeof KIND} */ (b.kind)] ?? b.kind)}${b.offer?.isin ? ` · ${esc(b.offer.isin)}` : ""}${b.offer?.priceKind ? ` · price: ${esc(b.offer.priceKind)}, ${esc(b.offer.source.split(";").pop()?.trim() ?? "")}` : ""}</div>${b.note ? `<div class="hint amb">${esc(b.note)}</div>` : ""}</td>
       <td data-l="Rating">${esc(b.rating ?? "")}</td><td class="n" data-l="Coupon">${b.coupon ? pct(b.coupon) : b.kind === "tbill" ? "discount" : "-"}</td>
       <td data-l="Matures">${b.maturity ? esc(day(b.maturity)) : b.kind === "scss" ? "5 years" : "-"}</td><td data-l="Held by">${esc(label(b.holder))}</td>
       <td class="n" data-l="Lots">${b.lots}</td><td class="n" data-l="Cost">${rs(b.amount)}</td><td data-l="Available on">${availCell(b.availableOn)}</td></tr>`),
@@ -287,7 +289,7 @@ function vPlan() {
   return `${last.forCase !== caseText(c) ? `<div class="note">The inputs have changed since this plan was worked out. <button class="ghost" data-act="plan">Work it out again</button></div>` : ""}
     <div class="stats"><div><small>${last.direction === "need" ? "Capital needed" : "Income it can pay"}</small><b class="pos">${last.direction === "need" ? rs(r.capital) : `${rs(r.monthly)} a month`}</b></div>
       ${r.reserve > 0 ? `<div><small>Cash reserve, first months</small><b>${rs(r.reserve)}</b></div>` : ""}
-      <div><small>Securities searched</small><b>${last.pool?.size ?? "-"}</b></div><div><small>Corporate bonds in the search</small><b>${last.pool ? `${last.pool.corporate} of ${last.pool.corporateAvailable}` : "-"}</b></div>
+      <div><small>Securities searched</small><b>${last.pool?.size ?? "-"}</b></div><div><small>Corporate bonds in the search</small><b>${!last.pool ? "-" : last.pool.corporateAvailable ? `${last.pool.corporate} of ${last.pool.corporateAvailable}` : "none priced yet"}</b></div>
       <div><small>Left as cash by the limits</small><b>${rs(r.leftover ?? 0)}</b></div></div>
     ${r.warnings.map((/** @type {string} */ w) => `<div class="note">${esc(w)}</div>`).join("")}
     ${!universe?.upstox?.signedIn ? `<div class="note">Corporate bonds aren't in this plan: they need today's market price, which comes from Upstox. <a href="#data">Connect Upstox</a> and the next plan searches them too.</div>` : ""}
@@ -370,7 +372,7 @@ function vReport() {
     <p class="big g" style="margin:8px 0">${last.direction === "need" ? `Capital needed: ${rs(r.capital)}` : `Income it can pay: ${rs(r.monthly)} a month`}</p>
     <p>${last.direction === "need" ? `For ${rs(c.goal.monthly)} a month after tax` : `From ${rs(c.goal.capital)}`}, for ${c.goal.years} years, ${c.goal.keep ? "keeping the capital" : "using the capital up"}, rising ${pct(c.goal.growth)} a year, held in ${esc(who)}.</p>
     ${stale.length ? `<div class="stop">Out of date: ${stale.map((x) => `${esc(x.label)} (good to ${esc(day(x.validTo))})`).join("; ")}.</div>` : ""}
-    <h3 style="margin:12px 0 6px">What to buy</h3><table><thead><tr><th>What</th><th>Held by</th><th class="n">Cost</th><th>Available on</th></tr></thead><tbody>${list.map((b) => `<tr><td>${esc(b.name)}${b.offer?.isin ? ` <span class="hint">${esc(b.offer.isin)}</span>` : ""}</td><td>${esc(label(b.holder))}</td><td class="n">${rs(b.amount)}</td><td>${esc(b.availableOn.map((/** @type {any} */ l) => l.platform).join(", "))}</td></tr>`).join("")}</tbody></table>
+    <h3 style="margin:12px 0 6px">What to buy</h3><table><thead><tr><th>What</th><th>Held by</th><th class="n">Cost</th><th>Available on</th></tr></thead><tbody>${list.map((/** @type {any} */ b) => `<tr><td>${esc(b.name)}${b.offer?.isin ? ` <span class="hint">${esc(b.offer.isin)}</span>` : ""}</td><td>${esc(label(b.holder))}</td><td class="n">${rs(b.amount)}</td><td>${esc(b.availableOn.map((/** @type {any} */ l) => l.platform).join(", "))}</td></tr>`).join("")}</tbody></table>
     <h3 style="margin:12px 0 6px">Where the money goes</h3><table><tbody>${r.lines.map((/** @type {any} */ l) => `<tr><td>${esc(l.label)}</td><td class="n">${rs(l.amount)}</td></tr>`).join("")}</tbody></table>
     <h3 style="margin:12px 0 6px">Main risks</h3>${risks.length ? `<ul style="padding-left:18px">${risks.slice(0, 5).map((x) => `<li>${esc(x.id === "worst" ? "Worst case, all together" : x.label)}: ${x.ok ? `survives, ${rs(x.margin ?? 0)} to spare` : x.firstShortfall ? `cash runs short from ${esc(day(x.firstShortfall))}` : `ends ${rs(-(x.margin ?? 0))} short`}</li>`).join("")}</ul>` : "<p>The plan survives every stress case.</p>"}
     <h3 style="margin:12px 0 6px">Next steps</h3><ol class="steps">${steps.map((x) => `<li><span>${esc(x.text)} ${x.ca ? mark("reading") : ""}</span></li>`).join("")}</ol>`);
