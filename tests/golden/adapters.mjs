@@ -1,5 +1,5 @@
 // Maps each golden case's module to the engine function that answers it. A module is added here by the
-// pull request that builds it; until then its cases show as "todo" in the test report.
+// plan step that builds it; until then its cases show as "todo" in the test report.
 // Each adapter takes the case's inputs and returns an object with the same keys as the case's expected value.
 import { readFileSync } from "node:fs";
 import { tax } from "../../docs/engine/index.mjs";
@@ -14,18 +14,18 @@ export const adapters = {
   "tax/age": (i) => ({ ageBand: tax.ageBand(i.dob, i.taxYear).ageBand, scssEligibleFrom: tax.scssEligibleFrom(i.dob) }),
 };
 
-/** Which pull request in the application plan builds each module. */
+/** Which step of the application plan builds each module ("step n", with its GitHub pull request once open). */
 export const plannedIn = {
-  "tax/holder": "PR 2 (tax library)",
-  "tax/tds": "PR 2 (tax library)",
-  "tax/age": "PR 2 (tax library)",
-  "instruments/bond": "PR 3 (dates and bond cash flows)",
-  "instruments/scss": "PR 4 (SCSS, FDs, cash, ownership)",
-  "protection/term": "PR 4 (SCSS, FDs, cash, ownership)",
-  "plan/solve": "PR 5 (projection and solvers)",
-  "plan/income": "PR 5 (projection and solvers)",
-  "plan/round-trip": "PR 5 (projection and solvers)",
-  "solve/gross-for-net": "PR 5 (projection and solvers)",
-  "plan/allocate": "PR 7 (family allocation and stress)",
-  "plan/family": "PR 7 (family allocation and stress)",
+  "tax/holder": "step 2, tax library (pull request #3)",
+  "tax/tds": "step 2, tax library (pull request #3)",
+  "tax/age": "step 2, tax library (pull request #3)",
+  "instruments/bond": "step 3, dates and bond cash flows (pull request #4)",
+  "instruments/scss": "step 4, SCSS, FDs, cash and ownership",
+  "protection/term": "step 4, SCSS, FDs, cash and ownership",
+  "plan/solve": "step 5, projection and solvers",
+  "plan/income": "step 5, projection and solvers",
+  "plan/round-trip": "step 5, projection and solvers",
+  "solve/gross-for-net": "step 5, projection and solvers",
+  "plan/allocate": "step 7, family allocation and stress",
+  "plan/family": "step 7, family allocation and stress",
 };

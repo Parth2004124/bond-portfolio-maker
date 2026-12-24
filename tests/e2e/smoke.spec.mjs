@@ -1,5 +1,5 @@
 // Browser smoke test: each page on the site opens with no script errors. The family planner's own
-// reference case (Rs 50,000 a month, two parents) joins this file with the new page (PR 9).
+// reference case (Rs 50,000 a month, two parents) joins this file with the new page (plan step 9).
 import { test, expect } from "@playwright/test";
 
 for (const [name, path] of [["small bond planner", "/docs/index.html"], ["family planner (first version)", "/docs/retire.html"]]) {
