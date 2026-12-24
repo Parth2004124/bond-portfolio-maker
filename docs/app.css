@@ -132,3 +132,7 @@ fieldset.person legend { font: 600 .78rem var(--sans); color: var(--muted); padd
 .bigfig { font: 600 1.6rem var(--serif); color: var(--navy); }
 nav.tabs a.tablink { margin-left: auto; color: #fff; opacity: .9; font-size: .88rem; padding: 10px 4px; text-decoration: none; border-bottom: 2px solid transparent; }
 nav.tabs a.tablink:hover { opacity: 1; border-bottom-color: #fff; }
+
+.draft-banner { background: var(--warn-bg); border-bottom: 1px solid var(--warn-line); color: #5a3d0c; font-size: .9rem; padding: 10px 0; }
+.draft-banner strong { color: var(--rust); }
+.draft-banner .wrap { padding: 0 20px; }
