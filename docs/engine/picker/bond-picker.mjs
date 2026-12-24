@@ -76,6 +76,7 @@ import { scssFlows } from "../instruments/scss.mjs";
  * @property {number} recovery
  * @property {Limits} limits
  * @property {string} [minRating]      the lowest band allowed, e.g. "A"
+ * @property {number} [searchNodes]    the whole-lot search's node limit (registry picker.mip-gap; 2,000), changed only by tests
  * @property {number} [unverifiedHaircut]  share of cost assumed lost on an unverified bond; unverified bonds are
  *   left out unless this is given, because no default table is borrowed
  * @property {Array<{ date: string, amount: number }>} [needs]  cash the plan pays out on each date, after tax
@@ -458,7 +459,7 @@ export function pickBonds(x, highs) {
   // the whole-lot search stops once the best plan found is within Rs 100 of value of the best possible, or
   // after 2,000 search nodes (registry picker.mip-gap): with two holders' identical columns the proof of the
   // last rupee can take longer than the time limit, which made a plan's build take 20 seconds
-  const opts = { output_flag: false, time_limit: 20, mip_rel_gap: 1e-6, mip_abs_gap: 100, mip_max_nodes: 2000 };
+  const opts = { output_flag: false, time_limit: 20, mip_rel_gap: 1e-6, mip_abs_gap: 100, mip_max_nodes: x.searchNodes ?? 2000 };
   const bounded = runs.filter((b) => b.lo <= x.money).map((band) => {
     const res = highs.solve(model(cols, x, band, false), opts);
     return { band, res, bound: res.Status === "Optimal" ? res.ObjectiveValue : -Infinity };
@@ -473,12 +474,15 @@ export function pickBonds(x, highs) {
       const res = highs.solve(model(cols, x, band, true), opts);
       // a time limit or the node limit (HiGHS reports "Unknown") leaves a feasible plan that may not be the
       // best: it is kept, if the solver found one, and marked as not proven (fault-finder P12-01)
-      const stopped = ["Time limit reached", "Unknown"].includes(res.Status) && Number.isFinite(res.ObjectiveValue);
-      if (!res.Columns || !(res.Status === "Optimal" || stopped)) continue;
-      const raw = cols.map((_, j) => res.Columns[`x${j}`]?.Primal ?? 0);
+      const stopped = ["Time limit reached", "Unknown"].includes(res.Status);
+      if (!(res.Status === "Optimal" || stopped)) continue;
+      const raw = cols.map((_, j) => res.Columns?.[`x${j}`]?.Primal ?? 0);
       lots = raw.map((v) => Math.round(v));
       // the solver's tolerances can leave a lot a hair off whole, and rounding can then cross a limit
       if (!keepsLimits(cols, lots, x, band)) { lots = repair(cols, raw, x, band); proven = false; } else proven = res.Status === "Optimal";
+      // a stop on the node limit can come back with no lots at all (HiGHS gives the objective, every column
+      // 0): the band's linear programme, rounded down and repaired, then stands in (fault-finder P12-01)
+      if (stopped && (!lots || !keepsLimits(cols, lots, x, band))) { lots = repair(cols, raw0, x, band); proven = false; }
     }
     if (!lots || !keepsLimits(cols, lots, x, band)) continue;
     const value = lots.reduce((a, n, j) => a + n * cols[j].value, 0);

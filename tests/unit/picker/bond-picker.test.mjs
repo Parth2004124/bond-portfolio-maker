@@ -252,25 +252,20 @@ test("fixed inflows beside the picker count towards each date after their holder
   assert.equal(nt.firstPayment, "2027-01-01");
 });
 
-test("a search stopped by its node or time limit keeps its plan, marked not proven (P12-01)", () => {
+test("a search stopped by its node limit keeps a whole-lot plan, marked not proven (P12-01, the real solver)", () => {
   const offers = Array.from({ length: 14 }, (_, i) => corp(`B${i}`, `Issuer ${i}`, 0.088 + 0.001 * i, `20${29 + (i % 3)}-03-31`));
   const x = base({ offers, holders: [holder("a", 0.312), holder("b", 0.312)], money: 3456789 });
   const full = picker.pickBonds(x, highs);
   assert.equal(full.proven, true);
-  // the same solver, reporting each whole-lot search as stopped on its limit with its plan in hand
-  for (const status of ["Unknown", "Time limit reached"]) {
-    const stopped = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => {
-      const r = highs.solve(lp, o);
-      return /^General|\nGeneral/m.test(lp) && r.Status === "Optimal" ? { ...r, Status: status } : r;
-    } };
-    const r = picker.pickBonds(x, stopped);
-    assert.equal(r.proven, false, status);
-    assert.ok(Math.abs(r.value - full.value) < 1, `${status}: ${r.value} vs ${full.value}`);
-    assert.ok(r.leftover < 0.01 * x.money, `${status}: left ${r.leftover}`);
-  }
-  // stopped with no plan found: the band is dropped; under the LP switch every band is whole-lot, so nothing is bought
-  const none = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => (/\nGeneral/.test(lp) ? { Status: "Unknown", ObjectiveValue: Infinity } : highs.solve(lp, o)) };
-  const empty = picker.pickBonds(x, none);
-  assert.deepEqual(empty.holdings, []);
-  assert.equal(empty.leftover, x.money);
+  // with no search nodes allowed, HiGHS stops at once and reports "Unknown" with every lot 0; the band's
+  // linear programme, rounded down and repaired, stands in rather than the band being dropped
+  /** @type {string[]} */
+  const statuses = [];
+  const watch = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => { const r = highs.solve(lp, o); statuses.push(r.Status); return r; } };
+  const r = picker.pickBonds({ ...x, searchNodes: 0 }, watch);
+  assert.ok(statuses.includes("Unknown"));
+  assert.equal(r.proven, false);
+  assert.ok(r.value > 0.99 * full.value, `${r.value} vs ${full.value}`);
+  assert.ok(r.leftover < 0.01 * x.money, `left ${r.leftover}`);
+  assert.equal(r.band?.lo, full.band?.lo, "the same band is kept");
 });

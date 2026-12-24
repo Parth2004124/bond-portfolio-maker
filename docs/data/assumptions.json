@@ -953,7 +953,7 @@
       },
       "unit": "rupees of plan value, search nodes, seconds",
       "kind": "default",
-      "reason": "The search stops once the plan found is within Rs 100 of value (today's value of its after-tax flows less expected credit loss) of the best possible, or after 2,000 search nodes, or after 20 seconds, whichever comes first. A tighter search hit the 20-second limit with two holders whose columns are alike, for a difference too small to change any purchase that matters. A plan found when the node or time limit stops the search is kept and marked as not proven to be the best; the node and gap limits give the same plan on any computer, the time limit may not",
+      "reason": "The search stops once the plan found is within Rs 100 of value (today's value of its after-tax flows less expected credit loss) of the best possible, or after 2,000 search nodes, or after 20 seconds, whichever comes first. A tighter search hit the 20-second limit with two holders whose columns are alike, for a difference too small to change any purchase that matters. A plan found when the node or time limit stops the search is kept and marked as not proven to be the best; the node and gap limits give the same plan on any computer, the time limit may not. When the node limit stops the search with no whole-lot plan in hand (HiGHS then gives every lot as 0), the band's linear programme, rounded down and repaired, stands in, also marked not proven",
       "source": {
         "title": "Application plan, step 10 (speed measured 24 Dec 2026)",
         "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
