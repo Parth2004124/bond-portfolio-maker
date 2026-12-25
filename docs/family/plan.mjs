@@ -52,8 +52,15 @@ export function readOffers(text) {
  * @param {Registry} reg
  */
 export function creditTables(reg) {
-  const pts = /** @type {Record<string, Array<[number, number]>>} */ (reg.get("credit.crisil-fy2026").value);
-  return { CRISIL: { agency: "CRISIL", asOf: "FY2026", points: { AAA: pts.AA, ...pts } } };
+  const pts = (/** @type {string} */ id) => /** @type {Record<string, Array<[number, number]>>} */ (reg.get(id).value);
+  const crisil = pts("credit.crisil-fy2026");
+  // ICRA, CARE and India Ratings have their own tables, AAA included (Parth's choice of 25 Dec 2026)
+  return {
+    CRISIL: { agency: "CRISIL", asOf: "FY2026", points: { AAA: crisil.AA, ...crisil } },
+    ICRA: { agency: "ICRA", asOf: "FY2025", points: pts("credit.icra-fy2025") },
+    CARE: { agency: "CARE", asOf: "FY2021", points: pts("credit.care-fy2021") },
+    "India Ratings": { agency: "India Ratings", asOf: "FY2021", points: pts("credit.indra-fy2021") },
+  };
 }
 
 /** Who holds the money on each route. @param {Case} c @param {Route} route */

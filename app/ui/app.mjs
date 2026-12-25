@@ -353,7 +353,7 @@ function vStress() {
 }
 
 function assumptionIds() {
-  return [...(last?.result?.uses ?? []), ...(last?.stress?.uses ?? []), "plan.reinvest-rate", "equity.return", "scss.rate", "credit.recovery", "plan.safe-years", "picker.limits", "credit.crisil-fy2026"];
+  return [...(last?.result?.uses ?? []), ...(last?.stress?.uses ?? []), "plan.reinvest-rate", "equity.return", "scss.rate", "credit.recovery", "plan.safe-years", "picker.limits", "credit.crisil-fy2026", "credit.icra-fy2025", "credit.care-fy2021", "credit.indra-fy2021"];
 }
 function vAssumptions() {
   const rows = assumptionRows(reg(), assumptionIds(), today);

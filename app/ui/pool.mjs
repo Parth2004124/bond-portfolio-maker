@@ -10,7 +10,8 @@
 // bond" (fault-finder, PR #14 review).
 import { bond } from "../../docs/engine/index.mjs";
 
-export const AGENCIES_WITH_TABLES = ["CRISIL"];
+// the agencies whose default tables the plan holds (ICRA, CARE and India Ratings added on Parth's choice of 25 Dec 2026)
+export const AGENCIES_WITH_TABLES = ["CRISIL", "ICRA", "CARE", "India Ratings"];
 export const START = 24;
 
 /** Yield to maturity of an offer at its price, per year; null when it can't be worked out. @param {any} o @param {string} settle */

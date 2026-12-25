@@ -940,7 +940,220 @@
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       },
-      "note": "Only the 3-year points are in the blueprint; earlier years are a straight line from 0 and later years rise in proportion (credit.beyond-table). A bond rated by another agency is unverified and left out"
+      "note": "Only the 3-year points are in the blueprint; earlier years are a straight line from 0 and later years rise in proportion (credit.beyond-table). ICRA, CARE and India Ratings have their own tables (Parth's choice of 25 Dec 2026); a bond rated by any other agency is unverified and left out"
+    },
+    {
+      "id": "credit.icra-fy2025",
+      "label": "ICRA cumulative default rates the page uses",
+      "value": {
+        "AAA": [
+          [
+            1,
+            0.002
+          ],
+          [
+            2,
+            0.005
+          ],
+          [
+            3,
+            0.01
+          ]
+        ],
+        "AA": [
+          [
+            1,
+            0.001
+          ],
+          [
+            2,
+            0.002
+          ],
+          [
+            3,
+            0.005
+          ]
+        ],
+        "A": [
+          [
+            1,
+            0.002
+          ],
+          [
+            2,
+            0.006
+          ],
+          [
+            3,
+            0.009
+          ]
+        ],
+        "BBB": [
+          [
+            1,
+            0.011
+          ],
+          [
+            2,
+            0.027
+          ],
+          [
+            3,
+            0.042
+          ]
+        ]
+      },
+      "unit": "share defaulting by the year shown",
+      "kind": "source",
+      "source": {
+        "title": "ICRA, Rating Transition and Default Study FY2025 (April 2025), Cumulative Default Rate - All Ratings, 10-year averages, page 33",
+        "url": "https://www.icra.in/Rating/GetRatingPerformanceFileViewer/60~FY2025 Rating Transition and Default Study.pdf",
+        "asOf": "2025-03-31",
+        "checked": "2026-12-25"
+      },
+      "note": "The 10-year averages, not the lower 5-year ones, so the IL&FS years stay in. Added on Parth's choice of 25 Dec 2026"
+    },
+    {
+      "id": "credit.care-fy2021",
+      "label": "CARE cumulative default rates the page uses",
+      "value": {
+        "AAA": [
+          [
+            1,
+            0.0027
+          ],
+          [
+            2,
+            0.0077
+          ],
+          [
+            3,
+            0.0143
+          ]
+        ],
+        "AA": [
+          [
+            1,
+            0.0032
+          ],
+          [
+            2,
+            0.0104
+          ],
+          [
+            3,
+            0.0154
+          ]
+        ],
+        "A": [
+          [
+            1,
+            0.0053
+          ],
+          [
+            2,
+            0.0161
+          ],
+          [
+            3,
+            0.03
+          ]
+        ],
+        "BBB": [
+          [
+            1,
+            0.0153
+          ],
+          [
+            2,
+            0.038
+          ],
+          [
+            3,
+            0.0603
+          ]
+        ]
+      },
+      "unit": "share defaulting by the year shown",
+      "kind": "source",
+      "source": {
+        "title": "CARE Ratings, Default & Transition Study FY21 (October 2021), Table 1: issuer-weighted cumulative default rates, March 2011 to March 2021, page 4",
+        "url": "https://www.careratings.com/pdf/rating-resources/19102021053924_Default_and_Transition_Study_FY21.pdf",
+        "asOf": "2021-03-31",
+        "checked": "2026-12-25"
+      },
+      "note": "The newest CARE study that could be read from here; the FY23 and FY24 studies would not open. No defaults excluded. Added on Parth's choice of 25 Dec 2026"
+    },
+    {
+      "id": "credit.indra-fy2021",
+      "label": "India Ratings cumulative default rates the page uses",
+      "value": {
+        "AAA": [
+          [
+            1,
+            0.0021
+          ],
+          [
+            2,
+            0.0044
+          ],
+          [
+            3,
+            0.0062
+          ]
+        ],
+        "AA": [
+          [
+            1,
+            0.0019
+          ],
+          [
+            2,
+            0.0059
+          ],
+          [
+            3,
+            0.0115
+          ]
+        ],
+        "A": [
+          [
+            1,
+            0.009
+          ],
+          [
+            2,
+            0.0245
+          ],
+          [
+            3,
+            0.0437
+          ]
+        ],
+        "BBB": [
+          [
+            1,
+            0.0259
+          ],
+          [
+            2,
+            0.0596
+          ],
+          [
+            3,
+            0.0942
+          ]
+        ]
+      },
+      "unit": "share defaulting by the year shown",
+      "kind": "source",
+      "source": {
+        "title": "India Ratings, regulatory disclosures, year ending March 2021, Annexure A.1: long-run average default rates for long term instruments",
+        "url": "https://www.indiaratings.co.in/data/Uploads/regulatorydisclosures/CDR%20Previous%20Periods.pdf",
+        "asOf": "2021-03-31",
+        "checked": "2026-12-25"
+      },
+      "note": "All defaults included. India Ratings' FY2025 study gives only rates that leave out the IL&FS group and four other defaults (AA 0.4% over 3 years against 1.15% here), so the older figures with every default are used. Added on Parth's choice of 25 Dec 2026"
     },
     {
       "id": "credit.aaa-as-aa",
