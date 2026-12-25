@@ -95,7 +95,10 @@ test("the spec: holders for each route, each person's rent after its deduction, 
 test("capital needed: the engine's least capital, the money's places adding up to it, and the income back from it", () => {
   const spec = familySpec(filled(), "parents", OFFERS, REG, R26);
   const r = capitalNeeded(spec, highs);
-  assert.equal(r.capital, familySolve.solveFamilyCapital(spec, highs).capital);
+  // the whole-lot search has a time limit (registry picker.mip-gap), so a second solve on a busy machine can
+  // stop a search at a slightly different mix: the two capitals agree to within 0.1%
+  const again = familySolve.solveFamilyCapital(spec, highs).capital;
+  assert.ok(Math.abs(r.capital - again) <= 0.001 * again, `${r.capital} vs ${again}`);
   assert.equal(r.ok, true);
   const placed = r.lines.reduce((s, l) => s + l.amount, 0);
   assert.ok(Math.abs(placed - r.capital) < 1, `${placed} vs ${r.capital}`);

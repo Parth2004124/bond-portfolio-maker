@@ -1173,16 +1173,15 @@
       "label": "When the picker's whole-lot search stops",
       "value": {
         "gapRupees": 100,
-        "maxNodes": 2000,
-        "timeLimitSeconds": 20
+        "timeLimitSeconds": 1
       },
-      "unit": "rupees of plan value, search nodes, seconds",
+      "unit": "rupees of plan value, seconds",
       "kind": "default",
-      "reason": "The search stops once the plan found is within Rs 100 of value (today's value of its after-tax flows less expected credit loss) of the best possible, or after 2,000 search nodes, or after 20 seconds, whichever comes first. A tighter search hit the 20-second limit with two holders whose columns are alike, for a difference too small to change any purchase that matters. A plan found when the node or time limit stops the search is kept and marked as not proven to be the best; the node and gap limits give the same plan on any computer, the time limit may not. When the node limit stops the search with no whole-lot plan in hand (HiGHS then gives every lot as 0), that band is searched again without the node limit, to the time limit, which returns its lots, marked not proven; only if that gives none does the band's linear programme, rounded down and repaired, stand in",
+      "reason": "The search stops once the plan found is within Rs 100 of value (today's value of its after-tax flows less expected credit loss) of the best possible, or after 1 second, whichever comes first. A plan found when the time limit stops the search is kept and marked as not proven to be the best; the time limit may give a slightly different plan on a slower or faster computer. Until 25 Dec 2026 the search also stopped after 2,000 nodes, but with corporate bonds in the pool HiGHS then stopped with no lots in hand on every build and the band was searched again to 20 seconds: one plan took about 17 minutes. Measured on that plan (46 government securities and 24 corporate bonds at made-up prices): a 3-second limit took 6 minutes and a 1-second limit 78 seconds, and both needed slightly less capital than the old search (Rs 90.86 lakh with 1 second against Rs 91.90 lakh). If a search returns no whole-lot plan, the band's linear programme, rounded down and repaired, stands in",
       "source": {
-        "title": "Application plan, step 10 (speed measured 24 Dec 2026)",
+        "title": "Application plan, step 10 (speed measured 24 and 25 Dec 2026)",
         "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
-        "checked": "2026-12-24"
+        "checked": "2026-12-25"
       }
     }
   ]

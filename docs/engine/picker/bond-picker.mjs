@@ -76,7 +76,8 @@ import { scssFlows } from "../instruments/scss.mjs";
  * @property {number} recovery
  * @property {Limits} limits
  * @property {string} [minRating]      the lowest band allowed, e.g. "A"
- * @property {number} [searchNodes]    the whole-lot search's node limit (registry picker.mip-gap; 2,000), changed only by tests
+ * @property {number} [searchNodes]    a node limit on the whole-lot search, set only by tests (none by default)
+ * @property {number} [searchSeconds]  the whole-lot search's time limit (registry picker.mip-gap; 1 second), changed only by tests
  * @property {number} [unverifiedHaircut]  share of cost assumed lost on an unverified bond; unverified bonds are
  *   left out unless this is given, because no default table is borrowed
  * @property {Array<{ date: string, amount: number }>} [needs]  cash the plan pays out on each date, after tax
@@ -475,7 +476,12 @@ export function pickBonds(x, highs) {
   // the whole-lot search stops once the best plan found is within Rs 100 of value of the best possible, or
   // after 2,000 search nodes (registry picker.mip-gap): with two holders' identical columns the proof of the
   // last rupee can take longer than the time limit, which made a plan's build take 20 seconds
-  const opts = { output_flag: false, time_limit: 20, mip_rel_gap: 1e-6, mip_abs_gap: 100, mip_max_nodes: x.searchNodes ?? 2000 };
+  // Each search is capped at 1 second (registry picker.mip-gap). A node limit made HiGHS stop with no lots
+  // in hand ("Unknown", every column 0) on every build once corporate bonds were in the pool, and the search
+  // run again to 20 seconds took about 17 minutes for one plan, 78 seconds with this limit (25 Dec 2026); a time-limit stop returns the
+  // best mix found so far, kept and marked not proven. A node limit is set only when a test asks for one.
+  const opts = { output_flag: false, time_limit: x.searchSeconds ?? 1, mip_rel_gap: 1e-6, mip_abs_gap: 100,
+    ...(x.searchNodes !== undefined ? { mip_max_nodes: x.searchNodes } : {}) };
   const bounded = runs.filter((b) => b.lo <= x.money).map((band) => {
     const res = highs.solve(model(cols, x, band, false), opts);
     return { band, res, bound: res.Status === "Optimal" ? res.ObjectiveValue : -Infinity };

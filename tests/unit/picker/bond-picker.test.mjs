@@ -276,7 +276,9 @@ test("the fault-finder's probe: a node-limit stop is searched again and spends t
   /** @type {string[]} */
   const statuses = [];
   const watch = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => { const r = highs.solve(lp, o); if (/\nGeneral/.test(lp)) statuses.push(r.Status); return r; } };
-  const r = picker.pickBonds(f.input, watch);
+  // the probe ran with the old 2,000-node limit, which is no longer the default: it is set here so the
+  // search-again path stays tested
+  const r = picker.pickBonds({ ...f.input, searchNodes: 2000 }, watch);
   const e = f.expected;
   assert.ok(statuses.includes("Unknown"), statuses.join(","));
   assert.deepEqual([r.band?.lo, r.band?.hi], [e.band.lo, e.band.hi]);
@@ -299,4 +301,22 @@ test("above Rs 50 lakh the round-down repair keeps the band: share caps are mend
   assert.ok(r.leftover < 20000, `left ${r.leftover}`);
   assert.ok(r.value > 345000, `value ${r.value}`);
   assert.ok(picker.keepsLimits(picker.columns(x).cols, picker.columns(x).cols.map((c) => r.holdings.find((h) => h.id === c.o.id && h.holder === c.h.id)?.lots ?? 0), x, r.band));
+});
+
+test("by default the whole-lot search has a time limit and no node limit, and a time-limit stop keeps its lots (25 Dec 2026)", () => {
+  const f = JSON.parse(readFileSync(new URL("./fixtures/p12-01-probe.json", import.meta.url), "utf8"));
+  /** @type {Array<{ status: string, opts: any }>} */
+  const seen = [];
+  const watch = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => { const r = highs.solve(lp, o); if (/\nGeneral/.test(lp)) seen.push({ status: r.Status, opts: o }); return r; } };
+  const t = Date.now();
+  const r = picker.pickBonds(f.input, watch);
+  assert.ok(seen.length > 0 && seen.every((s) => s.opts.time_limit === 1 && s.opts.mip_max_nodes === undefined), JSON.stringify(seen.map((s) => s.opts)));
+  assert.ok(!seen.some((s) => s.status === "Unknown"), seen.map((s) => s.status).join(","));
+  assert.ok(Date.now() - t < 1000 * seen.length + 5000, `${Date.now() - t} ms`);
+  const e = f.expected;
+  assert.ok(r.value >= e.valueAtLeast * 0.995, `value ${r.value}`);
+  assert.ok(r.leftover <= e.leftoverAtMost, `left ${r.leftover}`);
+  // a short limit stops the search with the best mix found so far, marked not proven
+  const quick = picker.pickBonds({ ...f.input, searchSeconds: 0.05 }, highs);
+  assert.ok(quick.value > 0 && quick.spent > 0);
 });
