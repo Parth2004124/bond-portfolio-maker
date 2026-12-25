@@ -263,7 +263,7 @@ test("a search stopped by its node limit keeps a whole-lot plan, marked not prov
   /** @type {string[]} */
   const statuses = [];
   const watch = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => { const r = highs.solve(lp, o); statuses.push(r.Status); return r; } };
-  const r = picker.pickBonds({ ...x, searchNodes: 0 }, watch);
+  const r = picker.pickBonds({ ...x, searchNodes: 0, searchSeconds: 20 }, watch);
   assert.ok(statuses.includes("Unknown"));
   assert.equal(r.proven, false);
   assert.ok(r.value > 0.99 * full.value, `${r.value} vs ${full.value}`);
@@ -276,9 +276,9 @@ test("the fault-finder's probe: a node-limit stop is searched again and spends t
   /** @type {string[]} */
   const statuses = [];
   const watch = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => { const r = highs.solve(lp, o); if (/\nGeneral/.test(lp)) statuses.push(r.Status); return r; } };
-  // the probe ran with the old 2,000-node limit, which is no longer the default: it is set here so the
-  // search-again path stays tested
-  const r = picker.pickBonds({ ...f.input, searchNodes: 2000 }, watch);
+  // the probe ran with the old limits (2,000 nodes, 20 seconds), which are no longer the default: they are
+  // set here so the search-again path stays tested; with the 1-second default a slow machine stops on time first
+  const r = picker.pickBonds({ ...f.input, searchNodes: 2000, searchSeconds: 20 }, watch);
   const e = f.expected;
   assert.ok(statuses.includes("Unknown"), statuses.join(","));
   assert.deepEqual([r.band?.lo, r.band?.hi], [e.band.lo, e.band.hi]);
