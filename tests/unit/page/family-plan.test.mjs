@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { defaultCase, parseCase, caseText } from "../../../docs/family/case.mjs";
-import { readOffers, creditTables, holdersFor, familySpec, summarise, capitalNeeded, incomePossible, stressRows } from "../../../docs/family/plan.mjs";
+import { readOffers, creditTables, holdersFor, familySpec, summarise, capitalNeeded, incomePossible, withMargin, stressRows } from "../../../docs/family/plan.mjs";
 import { createRegistry, tax, familySolve } from "../../../docs/engine/index.mjs";
 import { highs } from "../../helpers/picker.mjs";
 import { R26 } from "../../helpers/tax.mjs";
@@ -118,4 +118,32 @@ test("a capital that pays nothing says so", () => {
   assert.equal(r.ok, false);
   assert.match(String(r.reason), /No income/);
   assert.equal(summarise({ ok: false, allocation: {}, warnings: undefined }, spec).lines.length, 0);
+});
+
+test("the safety margin: 30% more capital on the same income, or the income of the money less the margin", () => {
+  const spec = familySpec(filled(), "parents", OFFERS, REG, R26);
+  const exact = capitalNeeded(spec, highs);
+  const m = withMargin(spec, highs, exact, "need", 0.3);
+  assert.equal(m.margin, 0.3);
+  assert.equal(m.exact, exact.capital);
+  assert.equal(m.capital, Math.ceil(exact.capital * 1.3 / 1000) * 1000);
+  assert.equal(m.ok, true);
+  const placed = m.lines.reduce((s, l) => s + l.amount, 0);
+  assert.ok(Math.abs(placed - m.capital) < 1, `${placed} vs ${m.capital}`);
+  assert.ok(m.uses.includes("plan.margin") && m.uses.every((u) => REG.has(u)));
+  // more money on the same income leaves more at the end in the base case
+  assert.ok(m.plan.run.final >= exact.plan.run.final, `${m.plan.run.final} vs ${exact.plan.run.final}`);
+  // no margin: the exact plan, unchanged
+  const none = withMargin(spec, highs, exact, "need", 0);
+  assert.equal(none.capital, exact.capital);
+  assert.equal(none.margin, 0);
+  // money held: the income is what the capital less the margin pays, built on the whole capital
+  const have = incomePossible(spec, highs, exact.capital);
+  const hm = withMargin(spec, highs, have, "have", 0.3);
+  assert.equal(hm.capital, exact.capital);
+  assert.equal(hm.exact, have.monthly);
+  assert.ok(hm.monthly < have.monthly && hm.monthly > 0, `${hm.monthly} vs ${have.monthly}`);
+  // a failed result passes through
+  const failed = withMargin(spec, highs, { ok: false, reason: "x" }, "have", 0.3);
+  assert.equal(failed.ok, false);
 });

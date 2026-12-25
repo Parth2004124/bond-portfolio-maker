@@ -134,6 +134,31 @@ export function capitalNeeded(spec, highs) {
 }
 
 /**
+ * The plan with a safety margin on top (Parth's choice of 25 Dec 2026: 30%). The engine sizes a plan to work
+ * exactly in the base case, so most stress cases run short; the margin is that much more capital.
+ * - need: the capital is the exact capital times (1 + margin), rounded up to the next Rs 1,000, and the plan is
+ *   built at that capital for the same income (the engine places the extra, today in the index fund).
+ * - have: the income is what the capital less the margin pays, and the plan is built at the whole capital.
+ * With no margin the plan is the exact one. `exact` keeps the figure before the margin, so the page can say it.
+ * @param {any} spec @param {any} highs @param {any} r  the exact result (capitalNeeded or incomePossible)
+ * @param {"need" | "have"} direction @param {number} margin
+ */
+export function withMargin(spec, highs, r, direction, margin) {
+  if (!(margin > 0) || r.ok === false || !r.plan) return { ...r, margin: 0, exact: direction === "need" ? r.capital : r.monthly };
+  if (direction === "need") {
+    const capital = Math.ceil(r.capital * (1 + margin) / 1000) * 1000;
+    const w = familySolve.withReserve(spec, highs, capital);
+    if (!w.plan.ok) return { ...r, margin: 0, exact: r.capital };
+    return { ...summarise(w.plan, spec), capital, reserve: w.reserve, plan: w.plan, margin, exact: r.capital, uses: [...(r.uses ?? []), "plan.margin"] };
+  }
+  const capital = r.capital, less = incomePossible(spec, highs, capital / (1 + margin));
+  if (less.ok === false) return { ...r, margin: 0, exact: r.monthly };
+  const w = familySolve.withReserve({ ...spec, monthly: less.monthly }, highs, capital);
+  if (!w.plan.ok) return { ...r, margin: 0, exact: r.monthly };
+  return { ...summarise(w.plan, spec), monthly: less.monthly, capital, reserve: w.reserve, plan: w.plan, margin, exact: r.monthly, uses: [...(r.uses ?? []), "plan.margin"] };
+}
+
+/**
  * The most income a capital pays: the largest monthly income, to the nearest Rs 100, whose plan built at
  * that capital works. Searched by halving between 0 and an income that fails.
  * @param {any} spec @param {any} highs @param {number} capital

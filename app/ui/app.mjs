@@ -67,6 +67,10 @@ function field(path, label, o = {}) {
 const seg = (path, options) => `<div class="seg" role="radiogroup">${options.map(([v, l]) => `<label><input type="radio" name="${path}" data-k="${path}" value="${v}" ${String(get(path)) === v ? "checked" : ""}>${esc(l)}</label>`).join("")}</div>${c.defaults.includes(path) ? ` ${mark("default")}` : ""}`;
 const panel = (/** @type {string} */ title, /** @type {string} */ body, /** @type {string} */ sub = "", cls = "") => `<section class="panel ${cls}"><div class="ph"><span>${esc(title)}</span>${sub ? `<span class="sub">${sub}</span>` : ""}</div><div class="pb">${body}</div></section>`;
 const label = (/** @type {string} */ id) => c.people.find((p) => p.id === id)?.label ?? (id === "huf" ? "The HUF" : id);
+/** The line under the plan's headline figure that says the safety margin is in it. @param {any} r @param {string} direction */
+const marginLine = (r, direction) => !(r?.margin > 0) ? "" : direction === "need"
+  ? `includes a ${pct(r.margin)} safety margin; ${rs(r.exact)} exactly`
+  : `keeps a ${pct(r.margin)} safety margin; ${rs(r.exact)} a month with none`;
 const lakh = (/** @type {number} */ n) => (Math.abs(n) >= 1e7 ? `₹${(n / 1e7).toFixed(2)} cr` : `₹${(n / 1e5).toFixed(2)} lakh`);
 
 // ---------- data ----------
@@ -169,7 +173,7 @@ function vOverview() {
   const setup = bad.filter((b) => /dob|start|goal/.test(b.field));
   const plan = r ? `
     <div class="stats">
-      <div><small>${last?.direction === "need" ? "Capital needed" : "Income it can pay"}</small><b class="pos">${last?.direction === "need" ? rs(r.capital) : `${rs(r.monthly)} a month`}</b></div>
+      <div><small>${last?.direction === "need" ? "Capital needed" : "Income it can pay"}</small><b class="pos">${last?.direction === "need" ? rs(r.capital) : `${rs(r.monthly)} a month`}</b>${marginLine(r, last?.direction ?? "need") ? `<div class="hint">${esc(marginLine(r, last?.direction ?? "need"))}</div>` : ""}</div>
       <div><small>Income</small><b>${rs(last?.direction === "need" ? c.goal.monthly : r.monthly)} a month</b></div>
       <div><small>For</small><b>${c.goal.years} years, +${pct(c.goal.growth)} a year</b></div>
       <div><small>Held by</small><b>${{ parents: "the parents", self: "Parth", huf: "the HUF" }[c.plan.route]}</b></div>
@@ -234,7 +238,8 @@ function vGoal() {
     ${c.direction === "need" ? field("goal.monthly", "Income wanted each month, after tax (₹)", { step: "1000" }) : field("goal.capital", "Capital held (₹)", { step: "10000" })}
     ${field("start", "Start date", { type: "date", hint: "next month by default" })}
     ${field("goal.years", "For how many years", { step: "1" })}
-    ${field("goal.growth", "Rise each year (%)", { pct: true, step: "0.5", hint: "4%, Parth's choice of 23 Dec" })}</div>
+    ${field("goal.growth", "Rise each year (%)", { pct: true, step: "0.5", hint: "4%, Parth's choice of 23 Dec" })}
+    ${field("goal.margin", "Safety margin (%)", { pct: true, step: "5", hint: c.direction === "need" ? "this much more money than the plan needs exactly; 30%, Parth's choice of 25 Dec" : "the income is what the money less this share pays; 30%, Parth's choice of 25 Dec" })}</div>
     <div class="fields" style="margin-top:12px"><div><label class="f">At the end</label>${seg("goal.keep", [["true", "Capital still intact"], ["false", "Capital used up"]])}</div>
     <div><label class="f">Paid</label>${seg("goal.frequency", [["monthly", "Every month"], ["quarterly", "Every quarter"]])}</div></div>`)}</div>
     <div class="col">${panel("In words", `<p>${c.direction === "need" ? `${rs(c.goal.monthly)} a month after tax` : `Whatever ${rs(c.goal.capital)} can pay`}, from ${esc(day(c.start))}, for ${c.goal.years} years,
@@ -287,7 +292,7 @@ function vPlan() {
     ...(eq ? [`<tr><td data-l="What"><b>Nifty 50 index fund, direct plan, growth</b><div class="hint">Index fund · any fund house's; the plan assumes ${pct(/** @type {number} */ (reg().get("equity.return").value))} a year</div></td><td data-l="Rating">-</td><td class="n" data-l="Coupon">-</td><td data-l="Matures">-</td>
       <td data-l="Held by">${esc({ parents: "the parents", self: "Parth", huf: "the HUF" }[c.plan.route])}</td><td class="n" data-l="Lots">-</td><td class="n" data-l="Cost">${rs(eq.amount)}</td><td data-l="Available on">${availCell(fundLinks())}</td></tr>`] : [])];
   return `${last.forCase !== caseText(c) ? `<div class="note">The inputs have changed since this plan was worked out. <button class="ghost" data-act="plan">Work it out again</button></div>` : ""}
-    <div class="stats"><div><small>${last.direction === "need" ? "Capital needed" : "Income it can pay"}</small><b class="pos">${last.direction === "need" ? rs(r.capital) : `${rs(r.monthly)} a month`}</b></div>
+    <div class="stats"><div><small>${last.direction === "need" ? "Capital needed" : "Income it can pay"}</small><b class="pos">${last.direction === "need" ? rs(r.capital) : `${rs(r.monthly)} a month`}</b>${marginLine(r, last.direction) ? `<div class="hint">${esc(marginLine(r, last.direction))}</div>` : ""}</div>
       ${r.reserve > 0 ? `<div><small>Cash reserve, first months</small><b>${rs(r.reserve)}</b></div>` : ""}
       <div><small>Securities searched</small><b>${last.pool?.size ?? "-"}</b></div><div><small>Corporate bonds in the search</small><b>${!last.pool ? "-" : last.pool.corporateAvailable ? `${last.pool.corporate} of ${last.pool.corporateAvailable}` : "none priced yet"}</b></div>
       <div><small>Left as cash by the limits</small><b>${rs(r.leftover ?? 0)}</b></div></div>
@@ -370,6 +375,7 @@ function vReport() {
   return panel("Report", `<p class="noprint"><button class="ghost" data-act="print">Print or save as PDF</button></p>
     <p class="hint">Family Investment Planner, ${esc(day(today))}. Draft, not reviewed: not tax or legal advice. Data read ${esc(universe?.builtAt?.slice(0, 16).replace("T", " ") ?? "-")} IST.</p>
     <p class="big g" style="margin:8px 0">${last.direction === "need" ? `Capital needed: ${rs(r.capital)}` : `Income it can pay: ${rs(r.monthly)} a month`}</p>
+    ${marginLine(r, last.direction) ? `<p class="hint">${esc(marginLine(r, last.direction))[0].toUpperCase()}${esc(marginLine(r, last.direction)).slice(1)}.</p>` : ""}
     <p>${last.direction === "need" ? `For ${rs(c.goal.monthly)} a month after tax` : `From ${rs(c.goal.capital)}`}, for ${c.goal.years} years, ${c.goal.keep ? "keeping the capital" : "using the capital up"}, rising ${pct(c.goal.growth)} a year, held in ${esc(who)}.</p>
     ${stale.length ? `<div class="stop">Out of date: ${stale.map((x) => `${esc(x.label)} (good to ${esc(day(x.validTo))})`).join("; ")}.</div>` : ""}
     <h3 style="margin:12px 0 6px">What to buy</h3><table><thead><tr><th>What</th><th>Held by</th><th class="n">Cost</th><th>Available on</th></tr></thead><tbody>${list.map((/** @type {any} */ b) => `<tr><td>${esc(b.name)}${b.offer?.isin ? ` <span class="hint">${esc(b.offer.isin)}</span>` : ""}</td><td>${esc(label(b.holder))}</td><td class="n">${rs(b.amount)}</td><td>${esc(b.availableOn.map((/** @type {any} */ l) => l.platform).join(", "))}</td></tr>`).join("")}</tbody></table>

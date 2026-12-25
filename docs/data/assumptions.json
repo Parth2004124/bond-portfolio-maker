@@ -744,6 +744,18 @@
       }
     },
     {
+      "id": "plan.margin",
+      "label": "Safety margin on the family plan",
+      "value": "30% more capital than the plan needs exactly (with money held: the income that 1/1.3 of it pays); the family sets it on the Goal screen",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Parth's choice on 25 Dec 2026. Sized exactly, the default plan passed 2 of 13 stress cases; with 30% more it passed 10, and 50% or 75% passed no more. The family can change it on the Goal screen",
+      "source": {
+        "title": "Parth's choice in the family planner task, 25 Dec 2026",
+        "checked": "2026-12-25"
+      }
+    },
+    {
       "id": "plan.reserve",
       "label": "Cash reserve held before SCSS and bonds",
       "value": "the least cash that keeps every month's cash at zero or more with the plan's holdings, raised round by round until no month runs short",

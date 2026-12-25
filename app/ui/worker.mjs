@@ -3,7 +3,7 @@
 // In: { case, offers, overrides }. Out: progress lines, then { result, stress, pool } or { error }.
 import { createRegistry, tax } from "../../docs/engine/index.mjs";
 import loadHighs from "../../docs/highs.mjs";
-import { familySpec, capitalNeeded, incomePossible, stressRows } from "../../docs/family/plan.mjs";
+import { familySpec, capitalNeeded, incomePossible, withMargin, stressRows } from "../../docs/family/plan.mjs";
 import { withOverrides } from "../../docs/family/assumptions.mjs";
 import { dates } from "../../docs/engine/index.mjs";
 import { pool, widen, START } from "./pool.mjs";
@@ -33,6 +33,13 @@ self.onmessage = async (ev) => {
       if (!widen(result.plan, p)) break;
       n *= 2;
     }
+    // the safety margin on top of the exact plan (Parth's choice of 25 Dec 2026: 30%)
+    const margin = typeof c.goal.margin === "number" ? c.goal.margin : 0;
+    if (margin > 0) {
+      self.postMessage({ progress: `Adding the ${Math.round(margin * 100)}% safety margin…` });
+      const spec = familySpec(c, c.plan.route, /** @type {any} */ (p).offers, reg, rules, { useEquity: c.plan.useEquity });
+      result = withMargin(spec, highs, result, c.direction, margin);
+    } else result = { ...result, margin: 0, exact: c.direction === "need" ? result.capital : result.monthly };
     const names = Object.fromEntries(c.people.map((/** @type {any} */ x) => [x.id, x.label]));
     const stress = stressRows(result.plan, reg, names);
     // the plan object is large and the page needs only what it shows

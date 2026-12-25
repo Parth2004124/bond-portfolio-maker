@@ -16,7 +16,7 @@ export const STORE_KEY = "family-planner-case-v1";
  * @property {string} start                  first day of the plan
  * @property {Person[]} people
  * @property {{ married: boolean, hufFormedOn?: string }} self
- * @property {{ monthly: number, capital: number, years: number, keep: boolean, growth: number, frequency: "monthly" | "quarterly" }} goal
+ * @property {{ monthly: number, capital: number, years: number, keep: boolean, growth: number, frequency: "monthly" | "quarterly", margin: number }} goal
  * @property {{ months: number, monthlyExpenses: number, yearlySupport: number, supportYears: number, loans: number, setAside: number,
  *   existingCover: number, shareToOthers: number, yearsToRetirement: number, healthPremium: number, healthRenewal: string }} protect
  * @property {{ route: "parents" | "self" | "huf", useEquity: boolean }} plan  whose name the plan holds the money in, and whether it uses equity
@@ -25,13 +25,16 @@ export const STORE_KEY = "family-planner-case-v1";
  */
 
 /** Fields a new case fills in with the planner's defaults, so the page marks each one (fault-finder P11-01). */
-export const DEFAULT_FIELDS = ["start", "goal.monthly", "goal.years", "goal.growth", "goal.keep", "goal.frequency", "protect.months", "protect.monthlyExpenses",
+export const DEFAULT_FIELDS = ["start", "goal.monthly", "goal.years", "goal.growth", "goal.keep", "goal.frequency", "goal.margin", "protect.months", "protect.monthlyExpenses",
   "protect.yearlySupport", "protect.supportYears", "protect.loans", "protect.setAside", "protect.existingCover", "protect.shareToOthers", "protect.yearsToRetirement",
   "protect.healthPremium", "protect.healthRenewal", "plan.route", "plan.useEquity"];
 export const ROLES = /** @type {const} */ (["father", "mother", "self"]);
 
 /** The first day of the month after `today`. @param {string} today */
 export const nextMonth = (today) => dates.addMonths(`${today.slice(0, 7)}-01`, 1);
+
+/** The safety margin a new case starts with: Parth's choice of 25 Dec 2026. */
+export const MARGIN = 0.3;
 
 /**
  * A new case. Dates of birth start empty: the page asks for them rather than guess.
@@ -48,7 +51,8 @@ export function defaultCase(today) {
       { id: "self", label: "Parth", role: "self", dob: "", otherIncome: {} },
     ],
     self: { married: false },
-    goal: { monthly: 50000, capital: 0, years: 25, keep: false, growth: 0.04, frequency: "monthly" },
+    // margin: 30% more capital than the plan needs exactly, Parth's choice of 25 Dec 2026
+    goal: { monthly: 50000, capital: 0, years: 25, keep: false, growth: 0.04, frequency: "monthly", margin: MARGIN },
     protect: { months: 6, monthlyExpenses: 50000, yearlySupport: 600000, supportYears: 25, loans: 0, setAside: 0, existingCover: 0,
       shareToOthers: 0.5, yearsToRetirement: 30, healthPremium: 0, healthRenewal: start },
     plan: { route: "parents", useEquity: true },
@@ -81,6 +85,7 @@ export function problems(c) {
   else need(g.capital > 0, "goal.capital", "Enter the capital held");
   need(Number.isInteger(g.years) && g.years >= 1 && g.years <= 60, "goal.years", "Years must be a whole number from 1 to 60");
   need(g.growth >= 0 && g.growth <= 0.12, "goal.growth", "The yearly rise must be from 0% to 12%");
+  need(Number.isFinite(g.margin) && g.margin >= 0 && g.margin <= 1, "goal.margin", "The safety margin must be from 0% to 100%");
   const pr = c.protect;
   need(pr.months >= 0 && pr.months <= 36, "protect.months", "Months of expenses must be from 0 to 36");
   need(pr.monthlyExpenses >= 0, "protect.monthlyExpenses", "Expenses must be 0 or more");
@@ -117,7 +122,11 @@ export function parseCase(text) {
   }
   const plan = c.plan && ["parents", "self", "huf"].includes(c.plan.route) ? { route: c.plan.route, useEquity: c.plan.useEquity !== false } : { route: "parents", useEquity: true };
   const overrides = c.overrides && typeof c.overrides === "object" ? Object.fromEntries(Object.entries(c.overrides).filter(([, v]) => typeof v === "number" && Number.isFinite(v))) : {};
-  return { ok: true, case: /** @type {Case} */ ({ ...c, plan, defaults: c.defaults ?? [], overrides }) };
+  // a case saved before the safety margin existed starts with the default margin, marked as the default
+  const goal = typeof c.goal.margin === "number" ? c.goal : { ...c.goal, margin: MARGIN };
+  const defaults = [...(c.defaults ?? [])];
+  if (typeof c.goal.margin !== "number" && !defaults.includes("goal.margin")) defaults.push("goal.margin");
+  return { ok: true, case: /** @type {Case} */ ({ ...c, goal, plan, defaults, overrides }) };
 }
 
 /** Marks a field as the family's own figure, no longer the default. @param {Case} c @param {string} path */

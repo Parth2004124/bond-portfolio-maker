@@ -27,7 +27,9 @@ test("the app works out a plan from the day's data, with an Available on column,
   await expect(rec).toContainText("Senior Citizens Savings Scheme");
   await expect(rec).toContainText("RBI Retail Direct");
   await expect(rec.locator("a.direct").first()).toHaveAttribute("href", /^https:\/\/www\.(indiabonds|bondsindia)\.com\//);
-  await expect(page.locator(".kpi").first()).toContainText("lakh");
+  await expect(page.locator(".kpi").first()).toContainText(/lakh|cr/);
+  // the 30% safety margin (Parth's choice of 25 Dec 2026) is in the figure, with the exact one beside it
+  await expect(page.locator(".view.on .stats").first()).toContainText("includes a 30% safety margin");
   for (const view of ["bonds", "stress", "assumptions", "report", "data"]) {
     await page.goto(`${APP}/#${view}`);
     await expect(page.locator(".view.on")).toBeVisible();
