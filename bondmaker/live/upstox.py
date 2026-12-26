@@ -21,6 +21,10 @@ AUTH = "https://api.upstox.com/v2/login/authorization/dialog"
 TOKEN = "https://api.upstox.com/v2/login/authorization/token"
 QUOTES = "https://api.upstox.com/v2/market-quote/quotes"
 BATCH = 500
+# Upstox sits behind Cloudflare, which refuses Python's default "Python-urllib/3.x" signature with its error 1010
+# (HTTP 403, "Access denied", not Upstox's own JSON): seen on Parth's first sign-in, 26 Dec 2026, and checked
+# the same day against the token address, where any other User-Agent reached Upstox. So every call names itself.
+UA = "FamilyPlanner/1.0 (private; Python urllib)"
 
 Fetch = Callable[[urllib.request.Request], tuple[int, bytes]]
 
@@ -33,6 +37,35 @@ def _fetch(req: urllib.request.Request) -> tuple[int, bytes]:
         return e.code, e.read()
 
 
+def _request(url: str, data: bytes | None = None, headers: dict | None = None) -> urllib.request.Request:
+    return urllib.request.Request(url, data=data, method="POST" if data is not None else "GET",
+                                  headers={"User-Agent": UA, "Accept": "application/json", **(headers or {})})
+
+
+def _why(status: int, raw: bytes, secrets: tuple[str, ...] = ()) -> str:
+    """Why a call failed, in the answer's own words: Upstox's error message, Cloudflare's title and detail, or
+    the start of a body that isn't JSON. Anything we sent that must stay private is cut out first."""
+    text = raw.decode("utf-8", "replace")
+    for s in secrets:
+        if s and len(s) >= 4:
+            text = text.replace(s, "[hidden]")
+    try:
+        d = json.loads(text)
+    except ValueError:
+        d = None
+    if isinstance(d, dict):
+        errs = d.get("errors") or []
+        if errs and isinstance(errs[0], dict) and errs[0].get("message"):
+            code = errs[0].get("errorCode") or errs[0].get("error_code")
+            return f"{errs[0]['message']}{f' ({code})' if code else ''}"
+        if d.get("title") or d.get("detail"):
+            return " ".join(str(d.get(k)) for k in ("title", "detail") if d.get(k))[:300]
+    short = " ".join(text.split())[:200]
+    if isinstance(d, dict):
+        return f"no reason given ({short})"
+    return f"the answer wasn't Upstox's own: {short}" if short else "the answer was empty"
+
+
 def login_url(api_key: str, redirect: str) -> str:
     return AUTH + "?" + urllib.parse.urlencode({"response_type": "code", "client_id": api_key, "redirect_uri": redirect})
 
@@ -41,14 +74,14 @@ def exchange_code(code: str, api_key: str, secret: str, redirect: str, fetch: Fe
     """The access token for a login code."""
     body = urllib.parse.urlencode({"code": code, "client_id": api_key, "client_secret": secret, "redirect_uri": redirect,
                                    "grant_type": "authorization_code"}).encode()
-    req = urllib.request.Request(TOKEN, data=body, method="POST", headers={"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"})
+    req = _request(TOKEN, body, {"Content-Type": "application/x-www-form-urlencoded"})
     status, raw = fetch(req)
     try:
         d = json.loads(raw)
     except ValueError:
         d = {}
-    if status != 200 or not d.get("access_token"):
-        raise RuntimeError(f"Upstox did not give a token (HTTP {status}): {(d.get('errors') or [{}])[0].get('message', 'no reason given')}")
+    if status != 200 or not isinstance(d, dict) or not d.get("access_token"):
+        raise RuntimeError(f"Upstox did not give a token (HTTP {status}): {_why(status, raw, (secret, code))}")
     return d["access_token"]
 
 
@@ -77,11 +110,11 @@ def quotes(keys: list[str], token: str, fetch: Fetch = _fetch) -> dict[str, dict
     out: dict[str, dict] = {}
     for i in range(0, len(keys), BATCH):
         q = urllib.parse.urlencode({"instrument_key": ",".join(keys[i:i + BATCH])})
-        req = urllib.request.Request(f"{QUOTES}?{q}", headers={"Accept": "application/json", "Authorization": f"Bearer {token}"})
+        req = _request(f"{QUOTES}?{q}", headers={"Authorization": f"Bearer {token}"})
         status, raw = fetch(req)
         if status == 401:
             raise PermissionError("The Upstox sign-in has ended: sign in again")
         if status != 200:
-            raise RuntimeError(f"Upstox quotes: HTTP {status}")
+            raise RuntimeError(f"Upstox quotes (HTTP {status}): {_why(status, raw, (token,))}")
         out.update(parse_quotes(json.loads(raw)))
     return out

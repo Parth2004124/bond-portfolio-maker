@@ -252,7 +252,8 @@ def test_app_serves_the_page_and_its_modules_only(app):
 def test_app_universe_and_upstox_settings(app):
     s, body = _req(app, "/api/universe")
     u = json.loads(body)
-    assert s == 200 and len(u["offers"]) > 40 and u["upstox"] == {"keys": False, "signedIn": False, "redirect": f"http://127.0.0.1:{app.port}/upstox/callback"}
+    assert s == 200 and len(u["offers"]) > 40 and u["upstox"] == {"keys": False, "signedIn": False, "analytics": False, "analyticsSavedOn": None,
+                                                                   "redirect": f"http://127.0.0.1:{app.port}/upstox/callback"}
     assert any(x["name"] == "Upstox prices" and not x["ok"] for x in u["sources"])
     assert _req(app, "/api/upstox/keys", {"apiKey": "k", "apiSecret": "s"})[0] == 403          # no page key: refused
     s, body = _req(app, "/api/upstox/keys", {"apiKey": "k", "apiSecret": "s"}, {"X-Planner": app.csrf})
@@ -263,3 +264,69 @@ def test_app_universe_and_upstox_settings(app):
     s, body = _req(app, "/api/links", {"urls": ["https://www.bondsindia.com/bond-directory/bonddetail/INE881J08672", "https://evil.example/x"]}, {"X-Planner": app.csrf})
     got = json.loads(body)
     assert list(got) == ["https://www.bondsindia.com/bond-directory/bonddetail/INE881J08672"] and got[next(iter(got))]["kind"] == "search"
+
+
+def test_upstox_calls_name_themselves_and_failures_say_why():
+    # Cloudflare refuses Python's default signature with error 1010 (26 Dec 2026): every call sends a User-Agent
+    seen = []
+
+    def fake(req):
+        seen.append(req)
+        return 200, b'{"access_token":"T"}'
+    upstox.exchange_code("CODE1234", "KEY", "SECRET99", "http://127.0.0.1:8765/upstox/callback", fetch=fake)
+    upstox.quotes(["NSE_EQ|X"], "TOKEN123", fetch=lambda r: (seen.append(r), (200, b'{"data":{}}'))[1])
+    assert len(seen) == 2
+    for r in seen:
+        ua = r.get_header("User-agent")
+        assert ua and "Python-urllib" not in ua.split(" ")[0]
+        assert r.get_header("Accept") == "application/json"
+    assert seen[0].get_method() == "POST" and seen[1].get_method() == "GET"
+    # Cloudflare's own JSON: its title and detail
+    cf = b'{"type":"https://developers.cloudflare.com/...error-1010/","title":"Error 1010: Access denied","status":403,"detail":"The site owner has blocked access based on your browser\'s signature."}'
+    with pytest.raises(RuntimeError, match=r"HTTP 403\): Error 1010: Access denied The site owner"):
+        upstox.exchange_code("c", "k", "s", "r", fetch=lambda r: (403, cf))
+    # Upstox's own error, with its code
+    up = b'{"status":"error","errors":[{"errorCode":"UDAPI100069","message":"Check your \'client_id\' and \'client_secret\'; one or both are incorrect."}]}'
+    with pytest.raises(RuntimeError, match=r"HTTP 401\): Check your 'client_id'.*\(UDAPI100069\)"):
+        upstox.exchange_code("c", "k", "s", "r", fetch=lambda r: (401, up))
+    # a page that isn't JSON: the start of it, with the secret and the code cut out
+    page = b"<html><body>Sorry, you have been blocked SECRET99 CODE1234 " + b"x" * 500 + b"</body></html>"
+    with pytest.raises(RuntimeError) as e:
+        upstox.exchange_code("CODE1234", "k", "SECRET99", "r", fetch=lambda r: (403, page))
+    msg = str(e.value)
+    assert "HTTP 403" in msg and "Sorry, you have been blocked" in msg and "SECRET99" not in msg and "CODE1234" not in msg and len(msg) < 320
+    with pytest.raises(RuntimeError, match="the answer was empty"):
+        upstox.exchange_code("c", "k", "s", "r", fetch=lambda r: (502, b""))
+    # quotes: the token never shows in the message
+    with pytest.raises(RuntimeError) as e:
+        upstox.quotes(["NSE_EQ|X"], "TOKEN123", fetch=lambda r: (500, b"oops TOKEN123"))
+    assert "TOKEN123" not in str(e.value) and "HTTP 500" in str(e.value)
+
+
+def test_app_prices_with_an_upstox_analytics_token(app):
+    # Upstox's analytics token: one year, read-only, no daily sign-in, and market quotes need no static IP
+    seen = []
+    app.quote = lambda keys, tok: (seen.append(tok), {})[1]
+    assert _req(app, "/api/upstox/analytics", {"token": "x" * 40})[0] == 403                 # no page key: refused
+    assert _req(app, "/api/upstox/analytics", {"token": "short"}, {"X-Planner": app.csrf})[0] == 400
+    assert _req(app, "/api/upstox/analytics", {"token": "has a space " + "x" * 30}, {"X-Planner": app.csrf})[0] == 400
+    s, body = _req(app, "/api/upstox/analytics", {"token": "A" * 40}, {"X-Planner": app.csrf})
+    st = json.loads(body)
+    assert s == 200 and st["analytics"] is True and st["signedIn"] is True and st["analyticsSavedOn"]
+    assert (app.home / "settings.json").stat().st_mode & 0o077 == 0
+    u = app.build(refresh=True)
+    assert seen == ["A" * 40]
+    assert any(x["name"] == "Upstox prices" and x["ok"] for x in u["sources"])
+    # Upstox refuses the token: it is dropped, and the page says to make a new one
+
+    def refused(keys, tok):
+        raise PermissionError("ended")
+    app.quote = refused
+    u = app.build(refresh=True)
+    msg = next(x for x in u["sources"] if x["name"] == "Upstox prices")
+    assert not msg["ok"] and "analytics token" in msg["detail"] and "Generate" not in msg["detail"].split(":")[0]
+    assert app.upstox_state()["analytics"] is False
+    # forgetting removes every Upstox setting
+    _req(app, "/api/upstox/analytics", {"token": "B" * 40}, {"X-Planner": app.csrf})
+    s, body = _req(app, "/api/upstox/forget", {}, {"X-Planner": app.csrf})
+    assert json.loads(body)["analytics"] is False and "upstoxAnalytics" not in json.loads((app.home / "settings.json").read_text())

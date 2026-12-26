@@ -75,9 +75,20 @@ class State:
     def upstox_state(self) -> dict:
         s = self.settings()
         tok = s.get("upstoxToken") or {}
+        an = s.get("upstoxAnalytics") or {}
         today = datetime.now(IST).date().isoformat()
-        return {"keys": bool(s.get("upstoxKey") and s.get("upstoxSecret")), "signedIn": tok.get("day") == today and bool(tok.get("token")),
-                "redirect": self.redirect}
+        daily = tok.get("day") == today and bool(tok.get("token"))
+        return {"keys": bool(s.get("upstoxKey") and s.get("upstoxSecret")), "signedIn": daily or bool(an.get("token")),
+                "analytics": bool(an.get("token")), "analyticsSavedOn": an.get("savedOn"), "redirect": self.redirect}
+
+    def upstox_token(self) -> str | None:
+        """The token quotes are read with: the analytics token when one is saved (read-only, a year, no daily
+        sign-in, no static IP for market data), else today's sign-in."""
+        s = self.settings()
+        an, tok = s.get("upstoxAnalytics") or {}, s.get("upstoxToken") or {}
+        if an.get("token"):
+            return an["token"]
+        return tok.get("token") if tok.get("day") == datetime.now(IST).date().isoformat() else None
 
     def build(self, refresh: bool = False) -> dict:
         if self.fixture:  # tests and screenshots: a universe read earlier, with nothing fetched
@@ -92,10 +103,16 @@ class State:
             if up["signedIn"]:
                 keys = [x.key for x in r.listings if x.kind == "corporate"]
                 try:
-                    quotes = self.quote(keys, self.settings()["upstoxToken"]["token"])
+                    quotes = self.quote(keys, self.upstox_token())
                     qstatus = sources.Status("Upstox prices", True, f"{len(quotes):,} bonds priced", datetime.now(IST).isoformat(timespec="minutes"))
                 except PermissionError as e:
-                    s = self.settings(); s.pop("upstoxToken", None); self.save_settings(s)
+                    s = self.settings()
+                    if up["analytics"]:
+                        s.pop("upstoxAnalytics", None)
+                        e = PermissionError("Upstox refused the analytics token (ended or revoked): generate a new one in Upstox's Developer Apps, Analytics tab")
+                    else:
+                        s.pop("upstoxToken", None)
+                    self.save_settings(s)
                     qstatus = sources.Status("Upstox prices", False, str(e))
                 except Exception as e:  # noqa: BLE001
                     qstatus = sources.Status("Upstox prices", False, f"could not be read: {e}")
@@ -234,9 +251,16 @@ def make_handler(state: State):
                 s = state.settings(); s.update(upstoxKey=key, upstoxSecret=secret); s.pop("upstoxToken", None)
                 state.save_settings(s)
                 return self._json(200, state.upstox_state())
+            if u.path == "/api/upstox/analytics":
+                token = str(body.get("token", "")).strip()
+                if not token or len(token) < 20 or any(c.isspace() for c in token):
+                    return self._json(400, {"error": "Paste the whole analytics token from Upstox's Developer Apps, Analytics tab"})
+                s = state.settings(); s["upstoxAnalytics"] = {"token": token, "savedOn": datetime.now(IST).date().isoformat()}
+                state.save_settings(s); state.universe = None
+                return self._json(200, state.upstox_state())
             if u.path == "/api/upstox/forget":
                 s = state.settings()
-                for k in ("upstoxKey", "upstoxSecret", "upstoxToken"):
+                for k in ("upstoxKey", "upstoxSecret", "upstoxToken", "upstoxAnalytics"):
                     s.pop(k, None)
                 state.save_settings(s); state.universe = None
                 return self._json(200, state.upstox_state())

@@ -389,13 +389,19 @@ function vData() {
   return `<div class="grid2"><div class="col">${panel("Where today's data comes from", `${sourcesList()}
     <div class="toolbar" style="margin-top:10px"><button class="ghost" data-act="refresh">Read the sources again</button></div>
     <p class="hint">Read by this computer from each source's public page: NSDL's debt list (every bond's coupon, dates, rating and default flag), NSE's and BSE's listings through Upstox's public instrument files, and CCIL's NDS-OM trades for G-secs, state loans and T-bills. Nothing is typed in.</p>`)}</div>
-    <div class="col">${panel("Live bond prices: Upstox", up?.signedIn ? `<div class="okbox">Signed in to Upstox today. Corporate bonds are priced from its quotes.</div><button class="ghost" data-act="forget">Remove the Upstox keys</button>`
-    : up?.keys ? `<p>The keys are saved. Sign in to Upstox once a day (its sign-in ends at 3:30 a.m.).</p><div class="toolbar"><a class="go" style="display:inline-block;padding:9px 16px;background:var(--g);color:#06261F;text-decoration:none;border-radius:3px" href="/upstox/login">Sign in to Upstox</a><button class="ghost" data-act="forget">Remove the keys</button></div>`
-    : `<p class="lead">Corporate bonds need today's market price. It comes from Upstox's free API once you connect it, one time:</p>
-      <ol class="steps"><li><span>In Upstox's developer apps page, create an app and set its redirect URL to <code>${esc(up?.redirect ?? "")}</code></span></li>
-      <li><span>Paste the app's API key and secret here. They stay in your user folder on this computer.</span></li><li><span>Press Sign in to Upstox. The planner only reads quotes: it has no order, funds or holdings call.</span></li></ol>
+    <div class="col">${panel("Live bond prices: Upstox", up?.analytics ? `<div class="okbox">Upstox analytics token saved${up.analyticsSavedOn ? ` on ${esc(day(up.analyticsSavedOn))}` : ""}. It lasts a year from when Upstox made it, and corporate bonds are priced from its quotes.</div><button class="ghost" data-act="forget">Remove the Upstox token and keys</button>`
+    : up?.signedIn ? `<div class="okbox">Signed in to Upstox today. Corporate bonds are priced from its quotes.</div><button class="ghost" data-act="forget">Remove the Upstox keys</button>`
+    : `<p class="lead">Corporate bonds need today's market price. It comes from Upstox's free API with an analytics token, one time:</p>
+      <ol class="steps"><li><span>In Upstox's Developer Apps page, open the Analytics tab and press Generate Token.</span></li>
+      <li><span>Paste the token here. It stays in your user folder on this computer, lasts a year, and can only read market data: no orders, funds or holdings.</span></li></ol>
+      <div class="fields" style="margin-top:10px;grid-template-columns:1fr"><div><label class="f" for="utok">Analytics token</label><input id="utok" type="password" autocomplete="off"></div></div>
+      <div class="toolbar" style="margin-top:10px"><button class="go" data-act="analytics">Save the token</button></div>
+      <details style="margin-top:12px"><summary>Or sign in to Upstox each day instead</summary>
+      ${up?.keys ? `<p style="margin-top:8px">The keys are saved. Sign in to Upstox once a day (its sign-in ends at 3:30 a.m.).</p><div class="toolbar"><a class="go" style="display:inline-block;padding:9px 16px;background:var(--g);color:#06261F;text-decoration:none;border-radius:3px" href="/upstox/login">Sign in to Upstox</a><button class="ghost" data-act="forget">Remove the keys</button></div>`
+      : `<ol class="steps" style="margin-top:8px"><li><span>In Upstox's Developer Apps page, create an app and set its redirect URL to <code>${esc(up?.redirect ?? "")}</code></span></li>
+      <li><span>Paste the app's API key and secret here, then press Sign in to Upstox.</span></li></ol>
       <div class="fields" style="margin-top:10px"><div><label class="f" for="ukey">API key</label><input id="ukey" autocomplete="off"></div><div><label class="f" for="usec">API secret</label><input id="usec" type="password" autocomplete="off"></div></div>
-      <div class="toolbar" style="margin-top:10px"><button class="go" data-act="keys">Save the keys</button></div>`)}
+      <div class="toolbar" style="margin-top:10px"><button class="go" data-act="keys">Save the keys</button></div>`}</details>`)}
     ${panel("Your case", `<p class="hint">Kept in this browser. Save it to a file to move it to another computer.</p><div class="toolbar" style="margin-top:8px">
       <button class="ghost" data-act="export">Save to a file</button><label class="ghost" style="border:1px solid var(--ln);padding:6px 10px;border-radius:3px;cursor:pointer">Open a saved file<input type="file" id="importCase" accept=".json" hidden></label><button class="ghost" data-act="clear">Start again</button></div>`)}</div></div>`;
 }
@@ -432,13 +438,16 @@ main.addEventListener("click", async (e) => {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob([caseText(c)], { type: "application/json" })); a.download = `family-plan-${today}.json`; a.click(); URL.revokeObjectURL(a.href);
   } else if (act === "clear") { try { localStorage.removeItem(STORE_KEY); localStorage.removeItem("family-planner-last-v2"); } catch { /* */ } c = defaultCase(today); last = null; render(); }
-  else if (act === "keys" || act === "forget") {
-    const body = act === "keys" ? { apiKey: /** @type {HTMLInputElement} */ (document.getElementById("ukey")).value, apiSecret: /** @type {HTMLInputElement} */ (document.getElementById("usec")).value } : {};
-    const r = await fetch(act === "keys" ? "/api/upstox/keys" : "/api/upstox/forget", { method: "POST", headers: { "Content-Type": "application/json", "X-Planner": KEY }, body: JSON.stringify(body) });
+  else if (act === "keys" || act === "forget" || act === "analytics") {
+    const val = (/** @type {string} */ id) => /** @type {HTMLInputElement} */ (document.getElementById(id)).value;
+    const body = act === "keys" ? { apiKey: val("ukey"), apiSecret: val("usec") } : act === "analytics" ? { token: val("utok") } : {};
+    const r = await fetch(`/api/upstox/${act}`, { method: "POST", headers: { "Content-Type": "application/json", "X-Planner": KEY }, body: JSON.stringify(body) });
     const d = await r.json();
     if (!r.ok) { alert(d.error ?? "Not saved"); return; }
     if (universe) universe.upstox = d;
     render();
+    // a saved token prices corporate bonds: read the sources again
+    if (act === "analytics") await loadUniverse(true);
   }
 });
 main.addEventListener("input", (e) => {
