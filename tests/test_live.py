@@ -365,3 +365,32 @@ def test_app_prices_with_an_upstox_analytics_token(app):
     _req(app, "/api/upstox/analytics", {"token": "B" * 40}, {"X-Planner": app.csrf})
     s, body = _req(app, "/api/upstox/forget", {}, {"X-Planner": app.csrf})
     assert json.loads(body)["analytics"] is False and "upstoxAnalytics" not in json.loads((app.home / "settings.json").read_text())
+
+
+def test_wint_link_is_built_from_the_issuer_and_isin_and_never_opened():
+    # Wint's pages: /bonds/<issuer name, hyphenated>/<isin in lower case>/, as search results showed on 26 Dec 2026
+    o = {"kind": "corporate", "isin": "INE0D7Q07ER9", "issuer": "TREASURE TREE INVESTMENTS LIMITED", "symbol": "TTIL"}
+    w = next(x for x in links.available_on(o) if x["platform"] == "Wint Wealth")
+    assert w == {"platform": "Wint Wealth", "url": "https://www.wintwealth.com/bonds/treasure-tree-investments-limited/ine0d7q07er9/",
+                 "kind": "direct", "checked": None, "noCheck": True}
+    assert links.slug("Moneywise Financial Services Private Limited") == "moneywise-financial-services-private-limited"
+    assert links.slug("L&T Finance  Ltd.") == "l-t-finance-ltd"
+    # the app never opens it: check() leaves it as it is, and the link checker skips it
+    assert links.check(w, 404, "page not found") == w
+    assert not any(w["url"].startswith(v.split("{")[0]) for v in links.PATTERNS.values())
+    # no issuer name: Wint's own bonds page, to search there
+    w2 = next(x for x in links.available_on({**o, "issuer": ""}) if x["platform"] == "Wint Wealth")
+    assert w2["kind"] == "search" and w2["url"] == "https://www.wintwealth.com/bonds/"
+
+
+def test_grip_link_carries_isin_issuer_coupon_and_year_and_is_never_opened():
+    o = {"kind": "corporate", "isin": "INE219X07447", "issuer": "INDIGRID INFRASTRUCTURE TRUST", "coupon": 0.0788, "maturity": "2029-04-27"}
+    g = next(x for x in links.available_on(o) if x["platform"] == "Grip")
+    assert g["url"] == "https://www.gripinvest.in/bond-directory/bonds/INE219X07447-indigrid-infrastructure-trust-7-88-2029"
+    assert g["kind"] == "direct" and g["noCheck"] is True and links.check(g, 404, "") == g
+    assert links._pct(0.125) == "12-5" and links._pct(0.10) == "10" and links._pct(0.065) == "6-5"
+    # direct links come first, then Wint and Grip, then the brokers with no page per bond
+    order = [x["platform"] for x in links.available_on(o)]
+    assert order == ["IndiaBonds", "Groww", "BondsIndia", "Jiraaf", "Wint Wealth", "Grip", "Zerodha (Kite)", "Upstox"]
+    # no coupon: Grip's directory, to search there
+    assert next(x for x in links.available_on({**o, "coupon": None}) if x["platform"] == "Grip")["kind"] == "search"

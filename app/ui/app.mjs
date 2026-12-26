@@ -129,7 +129,7 @@ const fundLinks = () => [{ platform: "Zerodha Coin", url: "https://coin.zerodha.
   { platform: "Groww mutual funds", url: "https://groww.in/mutual-funds", kind: "search", search: "Nifty 50 index fund direct growth" }];
 
 async function checkLinks() {
-  const urls = [...new Set(buys().flatMap((/** @type {any} */ b) => b.availableOn.filter((/** @type {any} */ l) => l.kind === "direct").map((/** @type {any} */ l) => l.url)))].filter((u) => !(u in linkState));
+  const urls = [...new Set(buys().flatMap((/** @type {any} */ b) => b.availableOn.filter((/** @type {any} */ l) => l.kind === "direct" && !l.noCheck).map((/** @type {any} */ l) => l.url)))].filter((u) => !(u in linkState));
   if (!urls.length) return;
   try {
     const r = await fetch("/api/links", { method: "POST", headers: { "Content-Type": "application/json", "X-Planner": KEY }, body: JSON.stringify({ urls }) });
@@ -143,6 +143,7 @@ function availCell(links) {
   return `<div class="avail">${links.map((l) => {
     const st = l.kind === "direct" ? linkState[l.url] : null;
     if (st && st.kind === "search") return `<a class="search" href="${esc(st.url)}" target="_blank" rel="noopener noreferrer" title="The platform's page for this ISIN didn't open: search there for ${esc(l.url.split("/").filter(Boolean).pop())}">${esc(l.platform)} <i>search on platform</i></a>`;
+    if (l.kind === "direct" && l.noCheck) return `<a class="direct" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="Built from the issuer's name and the ISIN. The planner doesn't open ${esc(l.platform)}'s pages, so it may not exist if ${esc(l.platform)} doesn't sell this bond">${esc(l.platform)} <i>direct, not checked</i></a>`;
     if (l.kind === "direct") return `<a class="direct" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="${st?.checked ? "Opened and checked" : "Not checked yet"}">${esc(l.platform)} <i>${st?.checked ? "✓ direct" : "direct"}</i></a>`;
     return l.url ? `<a class="search" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" title="Search for ${esc(l.search ?? "")}">${esc(l.platform)} <i>search on platform</i></a>`
       : `<span title="Search for ${esc(l.search ?? "")}">${esc(l.platform)}</span>`;
@@ -299,7 +300,7 @@ function vPlan() {
     ${r.warnings.map((/** @type {string} */ w) => `<div class="note">${esc(w)}</div>`).join("")}
     ${!universe?.upstox?.signedIn ? `<div class="note">Corporate bonds aren't in this plan: they need today's market price, which comes from Upstox. <a href="#data">Connect Upstox</a> and the next plan searches them too.</div>` : ""}
     ${panel("Recommendations", `<table class="stack"><thead><tr><th>What</th><th>Rating</th><th class="n">Coupon</th><th>Matures</th><th>Held by</th><th class="n">Lots</th><th class="n">Cost</th><th>Available on</th></tr></thead><tbody>${rows.join("")}</tbody></table>
-      <p class="hint" style="margin-top:8px">A direct link opens the platform's page for that ISIN; ✓ means the app opened it and found the bond. "Search on platform" means the platform has no page per bond, or its page didn't open: search there for the name or ISIN.</p>`, `${list.length + (eq ? 1 : 0)} lines`)}
+      <p class="hint" style="margin-top:8px">A direct link opens the platform's page for that ISIN; ✓ means the app opened it and found the bond. "Not checked" marks Wint and Grip links, built from the issuer's name and the ISIN: the app doesn't open those sites, and a bond the platform doesn't sell may show a page saying so. "Search on platform" means the platform has no public page per bond (RBI Retail Direct, Zerodha, Upstox): search there for the name or ISIN.</p>`, `${list.length + (eq ? 1 : 0)} lines`)}
     <div class="grid2"><div class="col">${panel("Where the money goes", allocBar(r.lines) + `<table style="margin-top:10px"><tbody>${r.lines.map((/** @type {any} */ l) => `<tr><td>${esc(l.label)}</td><td class="n">${rs(l.amount)}</td></tr>`).join("")}</tbody></table>`)}</div>
     <div class="col">${panel("Year by year", yearsChart(r.years) + `<details style="margin-top:8px"><summary>The figures</summary><table class="stack"><thead><tr><th>Year</th><th class="n">Income paid</th><th class="n">Tax</th><th class="n">Cash at end</th><th class="n">Index fund at end</th></tr></thead><tbody>${r.years.map((/** @type {any} */ y) =>
       `<tr><td data-l="Year">${y.year}</td><td class="n" data-l="Income">${rs(y.income)}</td><td class="n" data-l="Tax">${rs(y.tax)}</td><td class="n" data-l="Cash">${rs(y.cash)}</td><td class="n" data-l="Index fund">${rs(y.equity)}</td></tr>`).join("")}</tbody></table></details>`)}</div></div>`;
