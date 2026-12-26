@@ -215,6 +215,41 @@ def test_sources_read_all_from_a_fake_network(tmp_path):
     assert len(r2.nsdl) == len(r.nsdl) and len(r2.listings) == len(r.listings)
 
 
+
+def test_ccil_on_a_market_holiday_uses_the_last_market_days_trades(tmp_path):
+    full = lambda: {k: (FX / f"ccil-{r}.json").read_text() for k, r in ccil.TABLES.items()}  # noqa: E731
+    empty = lambda: {k: json.dumps({"result1": "[]"}) for k in ccil.TABLES}  # noqa: E731
+    off = lambda u: (_ for _ in ()).throw(OSError("down"))  # noqa: E731
+    # no market day saved yet: none to use, and the page says when they come back
+    r0 = sources.read_all(tmp_path / "a", TODAY, http=off, gov=empty)
+    s0 = next(s for s in r0.status if s.name == "CCIL NDS-OM trades")
+    assert r0.trades == [] and "next market day" in s0.detail
+    # a market day is saved, then a holiday shows none: the saved day's trades are used and named as such
+    r1 = sources.read_all(tmp_path / "b", TODAY, http=off, gov=full)
+    (tmp_path / "b" / "ccil.json").unlink()
+    r2 = sources.read_all(tmp_path / "b", TODAY, http=off, gov=empty)
+    s2 = next(s for s in r2.status if s.name == "CCIL NDS-OM trades")
+    assert len(r2.trades) == len(r1.trades) > 40 and s2.ok and "last market day" in s2.detail and s2.asOf
+    # CCIL can't be reached: the saved day stands in, and the page says it couldn't read CCIL
+    (tmp_path / "b" / "ccil.json").unlink()
+    r3 = sources.read_all(tmp_path / "b", TODAY, http=off, gov=lambda: (_ for _ in ()).throw(OSError("blocked")))
+    s3 = next(s for s in r3.status if s.name == "CCIL NDS-OM trades")
+    assert len(r3.trades) == len(r1.trades) and "could not be read" in s3.detail and "last market day" in s3.detail
+
+
+def test_downloads_trust_ssl_coms_2022_root_with_checks_on():
+    # NSDL's chain ends in SSL.com TLS RSA Root CA 2022, which Python on Windows may not find (26 Dec 2026)
+    import hashlib
+    import ssl
+    from bondmaker.live import tls
+    pem = (tls.ROOTS / "SSL.com_TLS_RSA_Root_CA_2022.pem").read_text()
+    der = ssl.PEM_cert_to_DER_cert(pem)
+    assert hashlib.sha256(der).hexdigest().upper().startswith("8FAF7D2E2CB4709B")
+    ctx = tls.context()
+    assert ctx.verify_mode == ssl.CERT_REQUIRED and ctx.check_hostname
+    subjects = [dict(x[0] for x in c["subject"]).get("commonName") for c in ctx.get_ca_certs()]
+    assert "SSL.com TLS RSA Root CA 2022" in subjects
+
 # ---------- the app ----------
 
 @pytest.fixture()

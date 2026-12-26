@@ -25,7 +25,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from .live import links as L
-from .live import sources, universe, upstox
+from .live import sources, tls, universe, upstox
 
 IST = ZoneInfo("Asia/Kolkata")
 ROOT = Path(__file__).resolve().parent.parent
@@ -155,7 +155,7 @@ class State:
 def _fetch_page(url: str) -> tuple[int, str]:
     try:
         req = urllib.request.Request(url, headers={"User-Agent": sources.UA})
-        with urllib.request.urlopen(req, timeout=20) as r:
+        with urllib.request.urlopen(req, timeout=20, context=tls.context()) as r:
             return r.status, r.read(200000).decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
         return e.code, ""

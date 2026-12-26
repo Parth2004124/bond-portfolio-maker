@@ -17,6 +17,8 @@ import urllib.parse
 import urllib.request
 from typing import Callable
 
+from . import tls
+
 AUTH = "https://api.upstox.com/v2/login/authorization/dialog"
 TOKEN = "https://api.upstox.com/v2/login/authorization/token"
 QUOTES = "https://api.upstox.com/v2/market-quote/quotes"
@@ -31,7 +33,7 @@ Fetch = Callable[[urllib.request.Request], tuple[int, bytes]]
 
 def _fetch(req: urllib.request.Request) -> tuple[int, bytes]:
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=30, context=tls.context()) as r:
             return r.status, r.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read()
