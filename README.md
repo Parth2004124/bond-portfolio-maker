@@ -39,10 +39,7 @@ Where the data comes from, read fresh by the app:
 | G-sec, state loan and T-bill prices | CCIL's NDS-OM market watch (the market RBI Retail Direct uses) | every 15 minutes |
 | Corporate bond prices | Upstox's quote API, after a one-time Upstox sign-in | each time the data is read |
 
-**Upstox, once:** create an app in Upstox's developer console with the redirect URL the app's *Data and
-prices* screen shows, paste its API key and secret there, and press *Sign in to Upstox*. Upstox's sign-in
-lasts until 3:30 a.m.; sign in again the next day. Until then the plan uses government securities, SCSS
-and the index fund, and says that corporate bonds wait for a price.
+**Upstox, once:** in Upstox's Developer Apps page, open the Analytics tab, press *Generate Token*, and paste the token on the planner's *Data and prices* screen. The analytics token lasts a year, can only read market data, and needs no daily sign-in; Upstox lets market-quote calls come from any connection, so no static IP is needed (Upstox asks for a registered static IP only for order and account calls, which the planner never makes). The older way, an app with the redirect URL the screen shows, its API key and secret, and a sign-in each day (it ends at 3:30 a.m.), still works. Until then the plan uses government securities, SCSS and the index fund, and says that corporate bonds wait for a price.
 
 Each recommendation lists where it can be bought ("Available on"): a direct link where the platform has a
 page per ISIN (IndiaBonds, BondsIndia, Groww, Jiraaf), checked by the app, and "search on platform" for the

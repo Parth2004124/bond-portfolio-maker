@@ -252,7 +252,8 @@ def test_app_serves_the_page_and_its_modules_only(app):
 def test_app_universe_and_upstox_settings(app):
     s, body = _req(app, "/api/universe")
     u = json.loads(body)
-    assert s == 200 and len(u["offers"]) > 40 and u["upstox"] == {"keys": False, "signedIn": False, "redirect": f"http://127.0.0.1:{app.port}/upstox/callback"}
+    assert s == 200 and len(u["offers"]) > 40 and u["upstox"] == {"keys": False, "signedIn": False, "analytics": False, "analyticsSavedOn": None,
+                                                                   "redirect": f"http://127.0.0.1:{app.port}/upstox/callback"}
     assert any(x["name"] == "Upstox prices" and not x["ok"] for x in u["sources"])
     assert _req(app, "/api/upstox/keys", {"apiKey": "k", "apiSecret": "s"})[0] == 403          # no page key: refused
     s, body = _req(app, "/api/upstox/keys", {"apiKey": "k", "apiSecret": "s"}, {"X-Planner": app.csrf})
@@ -300,3 +301,32 @@ def test_upstox_calls_name_themselves_and_failures_say_why():
     with pytest.raises(RuntimeError) as e:
         upstox.quotes(["NSE_EQ|X"], "TOKEN123", fetch=lambda r: (500, b"oops TOKEN123"))
     assert "TOKEN123" not in str(e.value) and "HTTP 500" in str(e.value)
+
+
+def test_app_prices_with_an_upstox_analytics_token(app):
+    # Upstox's analytics token: one year, read-only, no daily sign-in, and market quotes need no static IP
+    seen = []
+    app.quote = lambda keys, tok: (seen.append(tok), {})[1]
+    assert _req(app, "/api/upstox/analytics", {"token": "x" * 40})[0] == 403                 # no page key: refused
+    assert _req(app, "/api/upstox/analytics", {"token": "short"}, {"X-Planner": app.csrf})[0] == 400
+    assert _req(app, "/api/upstox/analytics", {"token": "has a space " + "x" * 30}, {"X-Planner": app.csrf})[0] == 400
+    s, body = _req(app, "/api/upstox/analytics", {"token": "A" * 40}, {"X-Planner": app.csrf})
+    st = json.loads(body)
+    assert s == 200 and st["analytics"] is True and st["signedIn"] is True and st["analyticsSavedOn"]
+    assert (app.home / "settings.json").stat().st_mode & 0o077 == 0
+    u = app.build(refresh=True)
+    assert seen == ["A" * 40]
+    assert any(x["name"] == "Upstox prices" and x["ok"] for x in u["sources"])
+    # Upstox refuses the token: it is dropped, and the page says to make a new one
+
+    def refused(keys, tok):
+        raise PermissionError("ended")
+    app.quote = refused
+    u = app.build(refresh=True)
+    msg = next(x for x in u["sources"] if x["name"] == "Upstox prices")
+    assert not msg["ok"] and "analytics token" in msg["detail"] and "Generate" not in msg["detail"].split(":")[0]
+    assert app.upstox_state()["analytics"] is False
+    # forgetting removes every Upstox setting
+    _req(app, "/api/upstox/analytics", {"token": "B" * 40}, {"X-Planner": app.csrf})
+    s, body = _req(app, "/api/upstox/forget", {}, {"X-Planner": app.csrf})
+    assert json.loads(body)["analytics"] is False and "upstoxAnalytics" not in json.loads((app.home / "settings.json").read_text())
