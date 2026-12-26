@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "lib": ["es2022", "dom", "dom.iterable"] },
-  "include": ["docs/family/**/*.mjs"]
+  "compilerOptions": { "lib": ["es2022", "dom", "dom.iterable", "webworker.importscripts"] },
+  "include": ["docs/family/**/*.mjs", "app/ui/**/*.mjs"]
 }

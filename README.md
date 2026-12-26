@@ -18,6 +18,36 @@ Built for one question: how much does a portfolio need to pay my parents a set i
 
 Tested on 23 Dec 2026 data, two parents aged 60 to 79 with no other income, AA- and up, 25 years, capital kept: ₹50,000 a month needs about ₹65.6 lakh (₹79.9 lakh if yields after 2031 are 2 points lower); ₹10 lakh pays about ₹7,679 a month; ₹50,000 pays about ₹369 a month.
 
+## Family planner: a private app on your own computer
+
+The family planner runs on your computer only and reads every bond, G-sec, state loan and T-bill itself; you
+enter family facts (dates of birth, income, the goal) and nothing else.
+
+```bash
+python3 -m bondmaker.app        # then open http://127.0.0.1:8765
+```
+
+It needs Python 3.10 or later and nothing else to install. It listens on 127.0.0.1, so no other device can
+reach it, and keeps its cache and settings in `~/.family-planner`, never in this repository.
+
+Where the data comes from, read fresh by the app:
+
+| Data | Source | How often |
+|---|---|---|
+| Every bond's coupon, dates, interest frequency, rating and default flag | NSDL's list of debt instruments | when NSDL posts a new list |
+| Which bonds trade on NSE and BSE | Upstox's public instrument files | daily |
+| G-sec, state loan and T-bill prices | CCIL's NDS-OM market watch (the market RBI Retail Direct uses) | every 15 minutes |
+| Corporate bond prices | Upstox's quote API, after a one-time Upstox sign-in | each time the data is read |
+
+**Upstox, once:** create an app in Upstox's developer console with the redirect URL the app's *Data and
+prices* screen shows, paste its API key and secret there, and press *Sign in to Upstox*. Upstox's sign-in
+lasts until 3:30 a.m.; sign in again the next day. Until then the plan uses government securities, SCSS
+and the index fund, and says that corporate bonds wait for a price.
+
+Each recommendation lists where it can be bought ("Available on"): a direct link where the platform has a
+page per ISIN (IndiaBonds, BondsIndia, Groww, Jiraaf), checked by the app, and "search on platform" for the
+rest (RBI Retail Direct, Zerodha, Upstox, Wint Wealth, Grip, a post office for SCSS).
+
 ## Web page
 
 Open **https://parth2004124.github.io/bond-portfolio-maker/** on a phone or laptop (it forwards to `docs/`). It runs

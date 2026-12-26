@@ -48,7 +48,9 @@ test("on small cases the picker's value is the best a brute-force search of whol
         lots[j] = 0;
       };
       walk(0);
-      assert.ok(Math.abs(r.value - best) <= 1e-6 * Math.max(1, best) + 1e-6, `picker ${r.value} vs brute force ${best}`);
+      // the whole-lot search stops within Rs 100 of value of the best (registry picker.mip-gap), so the picker
+      // may sit up to that far below the brute force, never above it (seed 667170281 found Rs 57 below)
+      assert.ok(r.value <= best + 1e-6 * Math.max(1, best) + 1e-6 && r.value >= best - 100 - 1e-6, `picker ${r.value} vs brute force ${best}`);
     }), { runs: 100 });
 });
 

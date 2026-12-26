@@ -744,6 +744,18 @@
       }
     },
     {
+      "id": "plan.margin",
+      "label": "Safety margin on the family plan",
+      "value": "30% more capital than the plan needs exactly (with money held: the income that 1/1.3 of it pays); the family sets it on the Goal screen",
+      "unit": "method",
+      "kind": "default",
+      "reason": "Parth's choice on 25 Dec 2026. Sized exactly, the default plan passed 2 of 13 stress cases; with 30% more it passed 10, and 50% or 75% passed no more. The family can change it on the Goal screen",
+      "source": {
+        "title": "Parth's choice in the family planner task, 25 Dec 2026",
+        "checked": "2026-12-25"
+      }
+    },
+    {
       "id": "plan.reserve",
       "label": "Cash reserve held before SCSS and bonds",
       "value": "the least cash that keeps every month's cash at zero or more with the plan's holdings, raised round by round until no month runs short",
@@ -928,7 +940,220 @@
         "url": "https://claude.ai/artifact/EsPvWHddR6JJGRZnMdxLEb",
         "checked": "2026-12-24"
       },
-      "note": "Only the 3-year points are in the blueprint; earlier years are a straight line from 0 and later years rise in proportion (credit.beyond-table). A bond rated by another agency is unverified and left out"
+      "note": "Only the 3-year points are in the blueprint; earlier years are a straight line from 0 and later years rise in proportion (credit.beyond-table). ICRA, CARE and India Ratings have their own tables (Parth's choice of 25 Dec 2026); a bond rated by any other agency is unverified and left out"
+    },
+    {
+      "id": "credit.icra-fy2025",
+      "label": "ICRA cumulative default rates the page uses",
+      "value": {
+        "AAA": [
+          [
+            1,
+            0.002
+          ],
+          [
+            2,
+            0.005
+          ],
+          [
+            3,
+            0.01
+          ]
+        ],
+        "AA": [
+          [
+            1,
+            0.001
+          ],
+          [
+            2,
+            0.002
+          ],
+          [
+            3,
+            0.005
+          ]
+        ],
+        "A": [
+          [
+            1,
+            0.002
+          ],
+          [
+            2,
+            0.006
+          ],
+          [
+            3,
+            0.009
+          ]
+        ],
+        "BBB": [
+          [
+            1,
+            0.011
+          ],
+          [
+            2,
+            0.027
+          ],
+          [
+            3,
+            0.042
+          ]
+        ]
+      },
+      "unit": "share defaulting by the year shown",
+      "kind": "source",
+      "source": {
+        "title": "ICRA, Rating Transition and Default Study FY2025 (April 2025), Cumulative Default Rate - All Ratings, 10-year averages, page 33",
+        "url": "https://www.icra.in/Rating/GetRatingPerformanceFileViewer/60~FY2025 Rating Transition and Default Study.pdf",
+        "asOf": "2025-03-31",
+        "checked": "2026-12-25"
+      },
+      "note": "The 10-year averages, not the lower 5-year ones, so the IL&FS years stay in. Added on Parth's choice of 25 Dec 2026"
+    },
+    {
+      "id": "credit.care-fy2021",
+      "label": "CARE cumulative default rates the page uses",
+      "value": {
+        "AAA": [
+          [
+            1,
+            0.0027
+          ],
+          [
+            2,
+            0.0077
+          ],
+          [
+            3,
+            0.0143
+          ]
+        ],
+        "AA": [
+          [
+            1,
+            0.0032
+          ],
+          [
+            2,
+            0.0104
+          ],
+          [
+            3,
+            0.0154
+          ]
+        ],
+        "A": [
+          [
+            1,
+            0.0053
+          ],
+          [
+            2,
+            0.0161
+          ],
+          [
+            3,
+            0.03
+          ]
+        ],
+        "BBB": [
+          [
+            1,
+            0.0153
+          ],
+          [
+            2,
+            0.038
+          ],
+          [
+            3,
+            0.0603
+          ]
+        ]
+      },
+      "unit": "share defaulting by the year shown",
+      "kind": "source",
+      "source": {
+        "title": "CARE Ratings, Default & Transition Study FY21 (October 2021), Table 1: issuer-weighted cumulative default rates, March 2011 to March 2021, page 4",
+        "url": "https://www.careratings.com/pdf/rating-resources/19102021053924_Default_and_Transition_Study_FY21.pdf",
+        "asOf": "2021-03-31",
+        "checked": "2026-12-25"
+      },
+      "note": "The newest CARE study that could be read from here; the FY23 and FY24 studies would not open. No defaults excluded. Added on Parth's choice of 25 Dec 2026"
+    },
+    {
+      "id": "credit.indra-fy2021",
+      "label": "India Ratings cumulative default rates the page uses",
+      "value": {
+        "AAA": [
+          [
+            1,
+            0.0021
+          ],
+          [
+            2,
+            0.0044
+          ],
+          [
+            3,
+            0.0062
+          ]
+        ],
+        "AA": [
+          [
+            1,
+            0.0019
+          ],
+          [
+            2,
+            0.0059
+          ],
+          [
+            3,
+            0.0115
+          ]
+        ],
+        "A": [
+          [
+            1,
+            0.009
+          ],
+          [
+            2,
+            0.0245
+          ],
+          [
+            3,
+            0.0437
+          ]
+        ],
+        "BBB": [
+          [
+            1,
+            0.0259
+          ],
+          [
+            2,
+            0.0596
+          ],
+          [
+            3,
+            0.0942
+          ]
+        ]
+      },
+      "unit": "share defaulting by the year shown",
+      "kind": "source",
+      "source": {
+        "title": "India Ratings, regulatory disclosures, year ending March 2021, Annexure A.1: long-run average default rates for long term instruments",
+        "url": "https://www.indiaratings.co.in/data/Uploads/regulatorydisclosures/CDR%20Previous%20Periods.pdf",
+        "asOf": "2021-03-31",
+        "checked": "2026-12-25"
+      },
+      "note": "All defaults included. India Ratings' FY2025 study gives only rates that leave out the IL&FS group and four other defaults (AA 0.4% over 3 years against 1.15% here), so the older figures with every default are used. Added on Parth's choice of 25 Dec 2026"
     },
     {
       "id": "credit.aaa-as-aa",
@@ -948,16 +1173,15 @@
       "label": "When the picker's whole-lot search stops",
       "value": {
         "gapRupees": 100,
-        "maxNodes": 2000,
-        "timeLimitSeconds": 20
+        "timeLimitSeconds": 1
       },
-      "unit": "rupees of plan value, search nodes, seconds",
+      "unit": "rupees of plan value, seconds",
       "kind": "default",
-      "reason": "The search stops once the plan found is within Rs 100 of value (today's value of its after-tax flows less expected credit loss) of the best possible, or after 2,000 search nodes, or after 20 seconds, whichever comes first. A tighter search hit the 20-second limit with two holders whose columns are alike, for a difference too small to change any purchase that matters. A plan found when the node or time limit stops the search is kept and marked as not proven to be the best; the node and gap limits give the same plan on any computer, the time limit may not. When the node limit stops the search with no whole-lot plan in hand (HiGHS then gives every lot as 0), that band is searched again without the node limit, to the time limit, which returns its lots, marked not proven; only if that gives none does the band's linear programme, rounded down and repaired, stand in",
+      "reason": "The search stops once the plan found is within Rs 100 of value (today's value of its after-tax flows less expected credit loss) of the best possible, or after 1 second, whichever comes first. A plan found when the time limit stops the search is kept and marked as not proven to be the best; the time limit may give a slightly different plan on a slower or faster computer. Until 25 Dec 2026 the search also stopped after 2,000 nodes, but with corporate bonds in the pool HiGHS then stopped with no lots in hand on every build and the band was searched again to 20 seconds: one plan took about 17 minutes. Measured on that plan (46 government securities and 24 corporate bonds at made-up prices): a 3-second limit took 6 minutes and a 1-second limit 78 seconds, and both needed slightly less capital than the old search (Rs 90.86 lakh with 1 second against Rs 91.90 lakh). If a search returns no whole-lot plan, the band's linear programme, rounded down and repaired, stands in",
       "source": {
-        "title": "Application plan, step 10 (speed measured 24 Dec 2026)",
+        "title": "Application plan, step 10 (speed measured 24 and 25 Dec 2026)",
         "url": "https://claude.ai/artifact/XDAi8VGu4TWdMWfewzE7ES",
-        "checked": "2026-12-24"
+        "checked": "2026-12-25"
       }
     }
   ]

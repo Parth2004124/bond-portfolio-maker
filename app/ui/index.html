@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="planner-key" content="__CSRF__">
+<title>Family Planner</title>
+<link rel="stylesheet" href="/app/ui/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="bar1">
+    <div class="brand">Family <span style="color:var(--g)">Planner</span> <small title="Runs on this computer only">PRIVATE</small></div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+  <nav class="tabs" id="tabs" aria-label="Screens"></nav>
+</header>
+<div class="strip" id="strip"><em>Draft, not reviewed. Not tax or legal advice.</em><span id="asof">Reading today's data…</span></div>
+<main id="main"></main>
+<script type="module" src="/app/ui/app.mjs"></script>
+</body>
+</html>

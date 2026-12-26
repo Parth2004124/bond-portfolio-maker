@@ -4,13 +4,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { defaultCase, parseCase, caseText } from "../../../docs/family/case.mjs";
-import { readOffers, creditTables, holdersFor, familySpec, summarise, capitalNeeded, incomePossible, stressRows } from "../../../docs/family/plan.mjs";
-import { createRegistry, tax, familySolve } from "../../../docs/engine/index.mjs";
+import { readOffers, creditTables, holdersFor, familySpec, summarise, capitalNeeded, incomePossible, withMargin, stressRows } from "../../../docs/family/plan.mjs";
+import { createRegistry, tax, familySolve, credit } from "../../../docs/engine/index.mjs";
 import { highs } from "../../helpers/picker.mjs";
 import { R26 } from "../../helpers/tax.mjs";
 
 const REG = createRegistry([...JSON.parse(readFileSync(new URL("../../../docs/data/assumptions.json", import.meta.url), "utf8")).entries, ...tax.rulesToEntries(R26)]);
-const OFFERS = readOffers(readFileSync(new URL("../../e2e/offers.json", import.meta.url), "utf8")).offers;
+const OFFERS = readOffers(readFileSync(new URL("../../fixtures/made-up-offers.json", import.meta.url), "utf8")).offers;
 
 function filled() {
   const c = defaultCase("2026-12-24");
@@ -45,10 +45,32 @@ test("the offer list is read in the browser, and an offer that fails a check is 
   assert.match(String(readOffers("{}").error), /no list of offers/);
 });
 
-test("the credit table is the blueprint's CRISIL points, with AAA at AA's rates", () => {
-  const t = creditTables(REG).CRISIL;
+test("the credit tables: the blueprint's CRISIL points with AAA at AA's rates, and ICRA, CARE and India Ratings from their own studies", () => {
+  const all = creditTables(REG), t = all.CRISIL;
   assert.deepEqual(t.points.AAA, t.points.AA);
   assert.deepEqual(t.points.A, [[3, 0.0058]]);
+  assert.deepEqual(Object.keys(all), ["CRISIL", "ICRA", "CARE", "India Ratings"]);
+  for (const [agency, id] of [["ICRA", "credit.icra-fy2025"], ["CARE", "credit.care-fy2021"], ["India Ratings", "credit.indra-fy2021"]]) {
+    const pts = all[agency].points, e = REG.get(id);
+    assert.equal(e.kind, "source");
+    assert.ok(e.source.url.startsWith("https://") && e.source.checked === "2026-12-25");
+    for (const band of ["AAA", "AA", "A", "BBB"]) {
+      assert.deepEqual(pts[band].map((p) => p[0]), [1, 2, 3], `${agency} ${band}`);
+      assert.ok(pts[band].every((p, i, a) => p[1] > 0 && p[1] < 0.2 && (i === 0 || p[1] >= a[i - 1][1])), `${agency} ${band} rises`);
+    }
+    // a lower grade defaults more often over three years
+    assert.ok(pts.BBB[2][1] > pts.A[2][1] && pts.A[2][1] > pts.AA[2][1] * 0.5, agency);
+  }
+  // the figures as each study prints them
+  assert.deepEqual(all.ICRA.points.BBB[2], [3, 0.042]);
+  assert.deepEqual(all.CARE.points.A[2], [3, 0.03]);
+  assert.deepEqual(all["India Ratings"].points.AA[2], [3, 0.0115]);
+  // an ICRA-rated bond now has an expected loss from ICRA's own table, not "unverified"
+  const icra = credit.expectedLoss({ kind: "corporate", rating: "ICRA AA", agency: "ICRA", exposure: 100000, years: 3 }, all, 0.3);
+  assert.equal(icra.unverified, false);
+  assert.ok(Math.abs(icra.loss - 100000 * 0.005 * 0.7) < 1e-6, `${icra.loss}`);
+  const acuite = credit.expectedLoss({ kind: "corporate", rating: "ACUITE AA", agency: "Acuite", exposure: 100000, years: 3 }, all, 0.3);
+  assert.equal(acuite.unverified, true);
 });
 
 test("the spec: holders for each route, each person's rent after its deduction, and the health premium as yearly costs", () => {
@@ -73,7 +95,10 @@ test("the spec: holders for each route, each person's rent after its deduction, 
 test("capital needed: the engine's least capital, the money's places adding up to it, and the income back from it", () => {
   const spec = familySpec(filled(), "parents", OFFERS, REG, R26);
   const r = capitalNeeded(spec, highs);
-  assert.equal(r.capital, familySolve.solveFamilyCapital(spec, highs).capital);
+  // the whole-lot search has a time limit (registry picker.mip-gap), so a second solve on a busy machine can
+  // stop a search at a slightly different mix: the two capitals agree to within 0.1%
+  const again = familySolve.solveFamilyCapital(spec, highs).capital;
+  assert.ok(Math.abs(r.capital - again) <= 0.001 * again, `${r.capital} vs ${again}`);
   assert.equal(r.ok, true);
   const placed = r.lines.reduce((s, l) => s + l.amount, 0);
   assert.ok(Math.abs(placed - r.capital) < 1, `${placed} vs ${r.capital}`);
@@ -118,4 +143,32 @@ test("a capital that pays nothing says so", () => {
   assert.equal(r.ok, false);
   assert.match(String(r.reason), /No income/);
   assert.equal(summarise({ ok: false, allocation: {}, warnings: undefined }, spec).lines.length, 0);
+});
+
+test("the safety margin: 30% more capital on the same income, or the income of the money less the margin", () => {
+  const spec = familySpec(filled(), "parents", OFFERS, REG, R26);
+  const exact = capitalNeeded(spec, highs);
+  const m = withMargin(spec, highs, exact, "need", 0.3);
+  assert.equal(m.margin, 0.3);
+  assert.equal(m.exact, exact.capital);
+  assert.equal(m.capital, Math.ceil(exact.capital * 1.3 / 1000) * 1000);
+  assert.equal(m.ok, true);
+  const placed = m.lines.reduce((s, l) => s + l.amount, 0);
+  assert.ok(Math.abs(placed - m.capital) < 1, `${placed} vs ${m.capital}`);
+  assert.ok(m.uses.includes("plan.margin") && m.uses.every((u) => REG.has(u)));
+  // more money on the same income leaves more at the end in the base case
+  assert.ok(m.plan.run.final >= exact.plan.run.final, `${m.plan.run.final} vs ${exact.plan.run.final}`);
+  // no margin: the exact plan, unchanged
+  const none = withMargin(spec, highs, exact, "need", 0);
+  assert.equal(none.capital, exact.capital);
+  assert.equal(none.margin, 0);
+  // money held: the income is what the capital less the margin pays, built on the whole capital
+  const have = incomePossible(spec, highs, exact.capital);
+  const hm = withMargin(spec, highs, have, "have", 0.3);
+  assert.equal(hm.capital, exact.capital);
+  assert.equal(hm.exact, have.monthly);
+  assert.ok(hm.monthly < have.monthly && hm.monthly > 0, `${hm.monthly} vs ${have.monthly}`);
+  // a failed result passes through
+  const failed = withMargin(spec, highs, { ok: false, reason: "x" }, "have", 0.3);
+  assert.equal(failed.ok, false);
 });

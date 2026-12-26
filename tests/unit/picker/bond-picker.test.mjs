@@ -263,7 +263,7 @@ test("a search stopped by its node limit keeps a whole-lot plan, marked not prov
   /** @type {string[]} */
   const statuses = [];
   const watch = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => { const r = highs.solve(lp, o); statuses.push(r.Status); return r; } };
-  const r = picker.pickBonds({ ...x, searchNodes: 0 }, watch);
+  const r = picker.pickBonds({ ...x, searchNodes: 0, searchSeconds: 20 }, watch);
   assert.ok(statuses.includes("Unknown"));
   assert.equal(r.proven, false);
   assert.ok(r.value > 0.99 * full.value, `${r.value} vs ${full.value}`);
@@ -276,7 +276,9 @@ test("the fault-finder's probe: a node-limit stop is searched again and spends t
   /** @type {string[]} */
   const statuses = [];
   const watch = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => { const r = highs.solve(lp, o); if (/\nGeneral/.test(lp)) statuses.push(r.Status); return r; } };
-  const r = picker.pickBonds(f.input, watch);
+  // the probe ran with the old limits (2,000 nodes, 20 seconds), which are no longer the default: they are
+  // set here so the search-again path stays tested; with the 1-second default a slow machine stops on time first
+  const r = picker.pickBonds({ ...f.input, searchNodes: 2000, searchSeconds: 20 }, watch);
   const e = f.expected;
   assert.ok(statuses.includes("Unknown"), statuses.join(","));
   assert.deepEqual([r.band?.lo, r.band?.hi], [e.band.lo, e.band.hi]);
@@ -284,4 +286,37 @@ test("the fault-finder's probe: a node-limit stop is searched again and spends t
   assert.ok(Math.abs(r.spent - e.spentAbout) < 20000, `spent ${r.spent}`);
   assert.ok(r.leftover <= e.leftoverAtMost, `left ${r.leftover}`);
   assert.equal(r.proven, e.proven);
+});
+
+test("above Rs 50 lakh the round-down repair keeps the band: share caps are mended by adding lots, not cut down (P12-01 follow-up)", () => {
+  // 20 made-up AA bonds with the linear programme's answer at the 10% cap on several: rounding down lowered the
+  // corporate total and every cap with it, and the cuts ran below Rs 50 lakh, so the plan fell to the lower band
+  const offers = Array.from({ length: 20 }, (_, i) => corp("b" + i, "Iss" + i, 0.085 + (i % 5) * 0.0011, ["2029-03-31", "2030-03-31", "2031-03-31"][i % 3],
+    { lotFace: 13333 + (i % 3) * 3333 }));
+  const money = 8765432;
+  const x = base({ offers, money, holders: [holder("a", 0.312, { money: money / 2 }), holder("b", 0.312, { money: money / 2 })] });
+  const r = picker.pickBonds(x, highs);
+  assert.equal(r.band?.lo, 5000000);
+  assert.equal(r.band?.lp, true);
+  assert.ok(r.leftover < 20000, `left ${r.leftover}`);
+  assert.ok(r.value > 345000, `value ${r.value}`);
+  assert.ok(picker.keepsLimits(picker.columns(x).cols, picker.columns(x).cols.map((c) => r.holdings.find((h) => h.id === c.o.id && h.holder === c.h.id)?.lots ?? 0), x, r.band));
+});
+
+test("by default the whole-lot search has a time limit and no node limit, and a time-limit stop keeps its lots (25 Dec 2026)", () => {
+  const f = JSON.parse(readFileSync(new URL("./fixtures/p12-01-probe.json", import.meta.url), "utf8"));
+  /** @type {Array<{ status: string, opts: any }>} */
+  const seen = [];
+  const watch = { solve: (/** @type {string} */ lp, /** @type {any} */ o) => { const r = highs.solve(lp, o); if (/\nGeneral/.test(lp)) seen.push({ status: r.Status, opts: o }); return r; } };
+  const t = Date.now();
+  const r = picker.pickBonds(f.input, watch);
+  assert.ok(seen.length > 0 && seen.every((s) => s.opts.time_limit === 1 && s.opts.mip_max_nodes === undefined), JSON.stringify(seen.map((s) => s.opts)));
+  assert.ok(!seen.some((s) => s.status === "Unknown"), seen.map((s) => s.status).join(","));
+  assert.ok(Date.now() - t < 1000 * seen.length + 5000, `${Date.now() - t} ms`);
+  const e = f.expected;
+  assert.ok(r.value >= e.valueAtLeast * 0.995, `value ${r.value}`);
+  assert.ok(r.leftover <= e.leftoverAtMost, `left ${r.leftover}`);
+  // a short limit stops the search with the best mix found so far, marked not proven
+  const quick = picker.pickBonds({ ...f.input, searchSeconds: 0.05 }, highs);
+  assert.ok(quick.value > 0 && quick.spent > 0);
 });
