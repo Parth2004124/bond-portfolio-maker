@@ -17,7 +17,7 @@ from io import BytesIO
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from . import ccil, exchange, nsdl
+from . import ccil, exchange, nsdl, tls
 
 IST = ZoneInfo("Asia/Kolkata")
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"
@@ -44,7 +44,7 @@ class Read:
 
 def get(url: str, data: bytes | None = None, headers: dict | None = None, timeout: int = 90) -> bytes:
     req = urllib.request.Request(url, data=data, headers={"User-Agent": UA, "Accept-Language": "en-IN,en;q=0.9", **(headers or {})})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    with urllib.request.urlopen(req, timeout=timeout, context=tls.context()) as r:
         return r.read()
 
 
@@ -69,7 +69,7 @@ def xlsx_strings(raw: bytes) -> list[list[str]]:
 
 def ccil_tables() -> dict[str, str]:
     """CCIL's three NDS-OM tables: the page first, for its cookie, then each table by POST, as the page does."""
-    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(), urllib.request.HTTPSHandler(context=tls.context()))
     opener.addheaders = [("User-Agent", UA)]
     opener.open(ccil.PAGE, timeout=60).read()
     res = {}
@@ -107,12 +107,34 @@ def read_all(cache: Path, today: date | None = None, http=get, gov=ccil_tables) 
             out.status.append(Status(f"{ex} listings (Upstox)", True, f"{len(got):,} bonds and government securities", today.isoformat(), url))
         except Exception as e:  # noqa: BLE001
             out.status.append(Status(f"{ex} listings (Upstox)", False, f"could not be read: {e}", None, url))
+    # CCIL shows only the day's trades, so on a weekend or holiday it shows none: the last market day's
+    # trades are kept and used then, and the page says which day they are from
+    last = cache / "ccil-last-market-day.json"
     try:
         raw = _cached(cache / "ccil.json", 900, lambda: json.dumps(gov()).encode())
         tables = json.loads(raw)
         for kind, body in tables.items():
             out.trades += ccil.parse(kind, body)
-        out.status.append(Status("CCIL NDS-OM trades", True, f"{len(out.trades)} government securities traded", datetime.now(IST).isoformat(timespec="minutes"), ccil.PAGE))
+        now = datetime.now(IST).isoformat(timespec="minutes")
+        if out.trades:
+            last.write_text(json.dumps({"at": now, "tables": tables}))
+            out.status.append(Status("CCIL NDS-OM trades", True, f"{len(out.trades)} government securities traded", now, ccil.PAGE))
+        else:
+            out.trades, at = _last_market_day(last)
+            if out.trades:
+                out.status.append(Status("CCIL NDS-OM trades", True, f"none traded today (market shut); {len(out.trades)} government securities at the last market day's prices", at, ccil.PAGE))
+            else:
+                out.status.append(Status("CCIL NDS-OM trades", True, "none traded today (market shut), and no market day saved yet: government securities come back on the next market day", now, ccil.PAGE))
     except Exception as e:  # noqa: BLE001
-        out.status.append(Status("CCIL NDS-OM trades", False, f"could not be read: {e}", None, ccil.PAGE))
+        out.trades, at = _last_market_day(last)
+        out.status.append(Status("CCIL NDS-OM trades", bool(out.trades), f"could not be read: {e}" + (f"; using {len(out.trades)} prices from the last market day" if out.trades else ""), at, ccil.PAGE))
     return out
+
+
+def _last_market_day(path: Path) -> tuple[list, str | None]:
+    try:
+        d = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return [], None
+    trades = [t for kind, body in d.get("tables", {}).items() for t in ccil.parse(kind, body)]
+    return trades, d.get("at")
