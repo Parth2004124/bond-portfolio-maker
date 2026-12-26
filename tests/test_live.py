@@ -263,3 +263,40 @@ def test_app_universe_and_upstox_settings(app):
     s, body = _req(app, "/api/links", {"urls": ["https://www.bondsindia.com/bond-directory/bonddetail/INE881J08672", "https://evil.example/x"]}, {"X-Planner": app.csrf})
     got = json.loads(body)
     assert list(got) == ["https://www.bondsindia.com/bond-directory/bonddetail/INE881J08672"] and got[next(iter(got))]["kind"] == "search"
+
+
+def test_upstox_calls_name_themselves_and_failures_say_why():
+    # Cloudflare refuses Python's default signature with error 1010 (26 Dec 2026): every call sends a User-Agent
+    seen = []
+
+    def fake(req):
+        seen.append(req)
+        return 200, b'{"access_token":"T"}'
+    upstox.exchange_code("CODE1234", "KEY", "SECRET99", "http://127.0.0.1:8765/upstox/callback", fetch=fake)
+    upstox.quotes(["NSE_EQ|X"], "TOKEN123", fetch=lambda r: (seen.append(r), (200, b'{"data":{}}'))[1])
+    assert len(seen) == 2
+    for r in seen:
+        ua = r.get_header("User-agent")
+        assert ua and "Python-urllib" not in ua.split(" ")[0]
+        assert r.get_header("Accept") == "application/json"
+    assert seen[0].get_method() == "POST" and seen[1].get_method() == "GET"
+    # Cloudflare's own JSON: its title and detail
+    cf = b'{"type":"https://developers.cloudflare.com/...error-1010/","title":"Error 1010: Access denied","status":403,"detail":"The site owner has blocked access based on your browser\'s signature."}'
+    with pytest.raises(RuntimeError, match=r"HTTP 403\): Error 1010: Access denied The site owner"):
+        upstox.exchange_code("c", "k", "s", "r", fetch=lambda r: (403, cf))
+    # Upstox's own error, with its code
+    up = b'{"status":"error","errors":[{"errorCode":"UDAPI100069","message":"Check your \'client_id\' and \'client_secret\'; one or both are incorrect."}]}'
+    with pytest.raises(RuntimeError, match=r"HTTP 401\): Check your 'client_id'.*\(UDAPI100069\)"):
+        upstox.exchange_code("c", "k", "s", "r", fetch=lambda r: (401, up))
+    # a page that isn't JSON: the start of it, with the secret and the code cut out
+    page = b"<html><body>Sorry, you have been blocked SECRET99 CODE1234 " + b"x" * 500 + b"</body></html>"
+    with pytest.raises(RuntimeError) as e:
+        upstox.exchange_code("CODE1234", "k", "SECRET99", "r", fetch=lambda r: (403, page))
+    msg = str(e.value)
+    assert "HTTP 403" in msg and "Sorry, you have been blocked" in msg and "SECRET99" not in msg and "CODE1234" not in msg and len(msg) < 320
+    with pytest.raises(RuntimeError, match="the answer was empty"):
+        upstox.exchange_code("c", "k", "s", "r", fetch=lambda r: (502, b""))
+    # quotes: the token never shows in the message
+    with pytest.raises(RuntimeError) as e:
+        upstox.quotes(["NSE_EQ|X"], "TOKEN123", fetch=lambda r: (500, b"oops TOKEN123"))
+    assert "TOKEN123" not in str(e.value) and "HTTP 500" in str(e.value)
