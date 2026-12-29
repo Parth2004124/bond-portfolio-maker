@@ -120,7 +120,7 @@ class State:
                 qstatus = sources.Status("Upstox prices", False, "not connected: corporate bonds wait for a price")
             u = universe.build(r.nsdl, r.defaulted, r.listings, r.trades, quotes, today)
             u["sources"] = [asdict(s) for s in [*r.status, qstatus]]
-            u["upstox"] = up
+            u["upstox"] = self.upstox_state()  # read again: a refused token was dropped above
             u["builtAt"] = datetime.now(IST).isoformat(timespec="seconds")
             self.universe, self.built_at = u, time.time()
             return u

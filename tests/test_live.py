@@ -338,6 +338,18 @@ def test_upstox_calls_name_themselves_and_failures_say_why():
     assert "TOKEN123" not in str(e.value) and "HTTP 500" in str(e.value)
 
 
+def test_a_refused_upstox_token_is_not_shown_as_live(app):
+    # the page's "Upstox live" comes from this answer: once the token is refused and dropped, it must say so
+    app.save_settings({"upstoxAnalytics": {"token": "A" * 40, "savedOn": "2026-12-26"}})
+
+    def refused(keys, tok):
+        raise PermissionError("ended")
+    app.quote = refused
+    u = app.build(refresh=True)
+    assert u["upstox"] == app.upstox_state()
+    assert u["upstox"]["signedIn"] is False and u["upstox"]["analytics"] is False
+
+
 def test_app_prices_with_an_upstox_analytics_token(app):
     # Upstox's analytics token: one year, read-only, no daily sign-in, and market quotes need no static IP
     seen = []
