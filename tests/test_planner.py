@@ -4,7 +4,7 @@ from datetime import date
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from bondmaker import tax as T
-from bondmaker.bonds import load_catalogue, schedule, flat_yield_check
+from bondmaker.bonds import Bond, bond_from_row, load_catalogue, schedule, flat_yield_check
 from bondmaker.optimiser import CashNeed, PlanInputs, build_plan
 
 # Tests that need a bond list use the private offer file (data/my_offers.csv, not in git); they are skipped without it.
@@ -30,13 +30,81 @@ def test_tax_old_regime():
     assert T.tax_year_of(date(2027, 3, 31)) == 2026 and T.tax_year_of(date(2027, 4, 1)) == 2027
 
 
+def test_quarterly_bond_price_matches_browser_effective_annual_yield():
+    bond = Bond(
+        id="test-quarterly",
+        issuer="Test",
+        name="3-year quarterly 9% coupon",
+        maturity=date(2029, 12, 23),
+        ytm=0.10,
+        coupon=0.09,
+        price_per_100=None,
+        min_investment=1000,
+        lot_size=1000,
+        frequency="quarterly",
+    )
+
+    dirty_price = schedule(bond, START).dirty_per_100
+    browser_engine_price = 98.31469166654435
+    assert abs(dirty_price - browser_engine_price) < 1e-6, (
+        dirty_price,
+        browser_engine_price,
+    )
+
+
+def test_missing_coupon_is_converted_from_effective_annual_ytm():
+    bond = bond_from_row({
+        "id": "missing-coupon",
+        "issuer": "Test",
+        "maturity": "2029-12-23",
+        "ytm_pct": "10",
+        "coupon_pct": "",
+        "payout_frequency": "quarterly",
+        "lot_size": "1000",
+    })
+
+    expected = 4 * ((1.10) ** (1 / 4) - 1)
+    assert abs(bond.coupon - expected) < 1e-12
+
+    maturity_bond = bond_from_row({
+        "id": "maturity-coupon",
+        "issuer": "Test",
+        "maturity": "2029-12-23",
+        "ytm_pct": "10",
+        "coupon_pct": "",
+        "payout_frequency": "maturity",
+        "lot_size": "1000",
+    })
+    assert maturity_bond.coupon == 0.10
+
+
+def test_coupon_equal_to_yield_prices_by_yield_not_as_a_forced_par():
+    bond = Bond(
+        id="coupon-equals-yield",
+        issuer="Test",
+        name="3-year quarterly 9% coupon",
+        maturity=date(2029, 12, 23),
+        ytm=0.09,
+        coupon=0.09,
+        price_per_100=None,
+        min_investment=1000,
+        lot_size=1000,
+        frequency="quarterly",
+    )
+
+    schedule_for_bond = schedule(bond, START)
+    browser_engine_price = 100.73545794449569
+    assert abs(schedule_for_bond.dirty_per_100 - browser_engine_price) < 1e-6
+    assert abs(flat_yield_check(schedule_for_bond, START) - bond.ytm) < 1e-9
+
+
 @needs_offers
 def test_schedules_reproduce_listed_yield():
     for b in load_catalogue(CAT):
         if b.ytm is None or not b.enabled:
             continue
         s = schedule(b, START)
-        y = flat_yield_check(s, START, b.periods_per_year)
+        y = flat_yield_check(s, START)
         assert abs(y - b.ytm) < 0.002, (b.id, y, b.ytm)
         assert abs(sum(s.principal) * s.dirty_per_100 - 100) < 1e-6
 
