@@ -108,8 +108,9 @@ def bond_from_row(r: dict) -> Bond:
         enabled=str(r.get("enabled", "1")).strip().lower() in ("1", "true", "yes", "y"),
     )
     if b.coupon is None and b.ytm is not None:
-        b.coupon = b.ytm
-        b.assumptions.append("coupon taken equal to the listed YTM (par proxy)")
+        m = b.periods_per_year
+        b.coupon = b.ytm if m == 0 else m * ((1 + b.ytm) ** (1 / m) - 1)
+        b.assumptions.append("coupon derived from the listed effective-annual YTM")
     if b.ytm is None and b.coupon is not None and b.price_per_100 is None:
         b.assumptions.append("YTM not shown; bought at par, so yield equals coupon")
     if b.coupon is None:
@@ -169,9 +170,8 @@ def _raw_flows(b: Bond, settle: date):
     return out, accrued
 
 
-def _pv(flows, settle, y, m):
-    m = m or 1
-    return sum((i + p) / (1 + y / m) ** (m * (d - settle).days / 365) for d, i, p in flows)
+def _pv(flows, settle, y):
+    return sum((i + p) / (1 + y) ** ((d - settle).days / 365) for d, i, p in flows)
 
 
 def schedule(b: Bond, settle: date) -> Schedule:
@@ -179,8 +179,8 @@ def schedule(b: Bond, settle: date) -> Schedule:
     if b.price_per_100 is not None:
         clean = b.price_per_100
         dirty = clean + accrued
-    elif b.ytm is not None and abs(b.ytm - b.coupon) > 1e-9:
-        dirty = _pv(flows, settle, b.ytm, b.periods_per_year)
+    elif b.ytm is not None:
+        dirty = _pv(flows, settle, b.ytm)
         clean = dirty - accrued
         if "price derived from YTM" not in b.assumptions:
             b.assumptions.append("price derived from YTM")
@@ -198,12 +198,13 @@ def schedule(b: Bond, settle: date) -> Schedule:
     return Schedule(dates, intr, prin, taxable, gain, dirty, clean, accrued)
 
 
-def flat_yield_check(s: Schedule, settle: date, freq: int) -> float:
-    """IRR of the schedule (annual, compounded at payout frequency) as a sanity check."""
+def flat_yield_check(s: Schedule, settle: date) -> float:
+    """Effective-annual XIRR of the per-Rs-1 schedule, ACT/365."""
     lo, hi = -0.5, 1.0
     for _ in range(200):
         mid = (lo + hi) / 2
-        pv = _pv(list(zip(s.dates, s.interest, s.principal)), settle, mid, freq) - 1.0
+        pv = sum((i + p) / (1 + mid) ** ((d - settle).days / 365)
+                 for d, i, p in zip(s.dates, s.interest, s.principal)) - 1.0
         if pv > 0:
             lo = mid
         else:
