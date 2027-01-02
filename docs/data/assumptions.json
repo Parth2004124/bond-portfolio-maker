@@ -795,6 +795,18 @@
       }
     },
     {
+      "id": "picker.min-line",
+      "label": "Smallest holding the plan opens",
+      "value": 25000,
+      "unit": "rupees, for one security or scheme in one person's name",
+      "kind": "default",
+      "reason": "Parth's choice on 2 Jan 2027. Each line is a separate account or order to set up, and the first full plan opened a Rs 1,000 SCSS account and lines near Rs 10,000. A line is either left out or at least this much; a single lot that costs more is still bought whole",
+      "source": {
+        "title": "Parth's choice in the family planner task, 2 Jan 2027",
+        "checked": "2027-01-02"
+      }
+    },
+    {
       "id": "picker.huf-exchange-bid",
       "label": "An HUF buys T-bills and G-secs by an exchange bid",
       "value": {

@@ -320,3 +320,38 @@ test("by default the whole-lot search has a time limit and no node limit, and a 
   const quick = picker.pickBonds({ ...f.input, searchSeconds: 0.05 }, highs);
   assert.ok(quick.value > 0 && quick.spent > 0);
 });
+
+test("the smallest holding (picker.min-line, 2 Jan 2027): each line is none or at least Rs 25,000, in the search and in the repair", () => {
+  const min = { ...base().limits, minLine: 25000 };
+  // a Rs 10,000 lot needs 3 lots to reach Rs 25,000; a Rs 1,00,000 lot is bought whole
+  assert.equal(picker.minLotsOf({ cost: 10000 }, base({ limits: min })), 3);
+  assert.equal(picker.minLotsOf({ cost: 100000 }, base({ limits: min })), 1);
+  assert.equal(picker.minLotsOf({ cost: 10000 }, base()), 1);
+  // with Rs 1,40,000 over four good bonds and two holders, no line falls below Rs 25,000
+  const offers = [corp("A1", "Ana Finance", 0.11, "2029-12-24"), corp("B1", "Bel Finance", 0.105, "2029-12-24"), corp("C1", "Cor Finance", 0.1, "2029-12-24"), corp("D1", "Del Finance", 0.098, "2029-12-24")];
+  const x = base({ offers, money: 140000, holders: [holder("a", 0), holder("b", 0.312)], limits: min });
+  const r = picker.pickBonds(x, highs);
+  assert.ok(r.holdings.length > 0);
+  for (const h of r.holdings) assert.ok(h.amount >= 25000 - 1e-6, `${h.id} for ${h.holder}: ${h.amount}`);
+  assert.ok(r.uses.includes("picker.min-line"));
+  assert.ok(!picker.pickBonds(base({ offers, money: 140000, holders: [holder("a", 0)] }), highs).uses.includes("picker.min-line"));
+  // a line below it is a broken limit that only that line can mend, and the repair clears it
+  const { cols } = picker.columns(x);
+  const band = picker.bandRuns(x.limits)[0];
+  const lots = cols.map(() => 0);
+  lots[0] = 3; lots[1] = 2;
+  const b = picker.limitBroken(cols, lots, x, band);
+  assert.match(String(b?.limit), /smallest holding/);
+  assert.equal(b?.cut(cols[1]), true);
+  assert.equal(b?.cut(cols[0]), false);
+  const fixed = /** @type {number[]} */ (picker.repair(cols, lots, x, band));
+  assert.ok(fixed.every((n, j) => n === 0 || n * cols[j].cost >= 25000));
+  // a line whose lots on offer can't reach it is left out; Rs 20,000 of money buys nothing
+  const two = [corp("ONE", "One Co", 0.11, "2029-12-24", { maxLots: 2 })];
+  assert.equal(picker.pickBonds(base({ offers: two, money: 1000000, holders: [holder("a", 0)], limits: { ...min, bands: [{ from: 0, perBond: 1, perIssuer: 1 }] } }), highs).spent, 0);
+  assert.equal(picker.pickBonds(base({ offers, money: 20000, holders: [holder("a", 0)], limits: min }), highs).spent, 0);
+  // above the LP switch (round-down repair) new lines start at their fewest lots
+  const many = Array.from({ length: 30 }, (_, i) => corp(`M${i}`, `Issuer ${i}`, 0.1 + i / 10000, "2029-12-24"));
+  const big = picker.pickBonds(base({ offers: many, money: 6000000, holders: [holder("a", 0)], limits: min }), highs);
+  for (const h of big.holdings) assert.ok(h.amount >= 25000 - 1e-6, `${h.id}: ${h.amount}`);
+});
