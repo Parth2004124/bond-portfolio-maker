@@ -91,7 +91,7 @@ export function familySpec(c, route, offers, reg, rules, o = {}) {
     useEquity: o.useEquity ?? true, scssRate: v("scss.rate"), scssCap: v("scss.cap"), reinvest: v("plan.reinvest-rate"), equityReturn: v("equity.return"),
     tax: { files: [rules] },
     picker: { offers, creditTables: creditTables(reg), recovery: v("credit.recovery"),
-      limits: { bands: v("picker.limits"), unverified: v("credit.unverified-limits"), sdlPerState: v("picker.sdl-per-state"), lpFrom: v("picker.lp-switch"), dicgc: v("dicgc.limit") } },
+      limits: { bands: v("picker.limits"), unverified: v("credit.unverified-limits"), sdlPerState: v("picker.sdl-per-state"), lpFrom: v("picker.lp-switch"), dicgc: v("dicgc.limit"), minLine: v("picker.min-line") } },
   };
 }
 

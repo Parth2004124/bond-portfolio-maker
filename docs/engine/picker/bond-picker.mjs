@@ -64,6 +64,8 @@ import { scssFlows } from "../instruments/scss.mjs";
  * @property {number} sdlPerState
  * @property {number} lpFrom          corporate money from which the LP with repair is used
  * @property {number} [dicgc]          deposit insurance per depositor per bank, needed when any offer is an FD
+ * @property {number} [minLine]        the smallest holding worth opening, in rupees, for one offer in one holder's name
+ *   (registry picker.min-line): a line is either none or at least this much; none when not given
  *
  * @typedef {object} PickerInput
  * @property {Offer[]} offers
@@ -123,6 +125,9 @@ const hufBid = (/** @type {Offer} */ o) => o.kind === "tbill" || o.kind === "gse
 /** The most lots a column may hold: the lots on offer, the money, and an HUF's exchange-bid ceiling. */
 const maxLotsOf = (/** @type {{ o: Offer, h: PickerHolder, cost: number }} */ c, /** @type {number} */ money) =>
   Math.floor(Math.min(c.o.maxLots ?? Infinity, money / c.cost, c.h.kind === "huf" && hufBid(c.o) ? HUF_BID.max / c.o.lotFace : Infinity));
+/** The fewest lots a line may hold if held at all: enough to reach the smallest holding (registry picker.min-line). */
+export const minLotsOf = (/** @type {{ cost: number }} */ c, /** @type {PickerInput} */ x) =>
+  Math.max(1, Math.ceil((x.limits.minLine ?? 0) / c.cost - 1e-9));
 
 /**
  * Why an offer can't be held by this holder in this plan, or null.
@@ -327,13 +332,19 @@ function model(cols, x, band, integer) {
   }
   for (const r of fdRooms(cols, x)) L.push(` fd_${safe(r.holder)}_${safe(r.bank)}: ${sum(r.in)} <= ${num(r.room * U)}`);
   for (const st of new Set(cols.filter((c) => c.o.kind === "sdl").map((c) => c.o.state ?? "?"))) L.push(` sdl_${safe(st)}: ${sum((c) => c.o.kind === "sdl" && (c.o.state ?? "?") === st)} <= ${num(x.limits.sdlPerState * (x.capBase ?? x.money) * U)}`);
+  // a line is none or at least the smallest holding (registry picker.min-line): a yes/no variable y per line
+  // holds it between its fewest and most lots. The linear programme leaves this out, so its bound stays a bound
+  const small = integer ? cols.map((c, j) => ({ j, lo: minLotsOf(c, x), hi: maxLotsOf(c, x.money) })).filter((m) => m.lo > 1 && m.lo <= m.hi) : [];
+  for (const m of small) L.push(` mlo_${m.j}: x${m.j} - ${m.lo} y${m.j} >= 0`, ` mhi_${m.j}: x${m.j} - ${m.hi} y${m.j} <= 0`);
   L.push("Bounds");
-  cols.forEach((c, j) => L.push(` 0 <= x${j} <= ${maxLotsOf(c, x.money)}`));
+  // a line whose most lots can't reach the smallest holding can't be held at all
+  cols.forEach((c, j) => L.push(` 0 <= x${j} <= ${minLotsOf(c, x) > maxLotsOf(c, x.money) ? 0 : maxLotsOf(c, x.money)}`));
   // a band runs up to Rs 1 below its top, a margin the solver's tolerance can't cross
   if (C) L.push(` ${num(band.lo * U)} <= C <= ${Number.isFinite(band.hi) ? num((band.hi - 1) * U) : "+inf"}`);
   if (nt) L.push(` 0 <= R <= ${Number.isFinite(nt.cap) ? num(nt.cap) : "+inf"}`);
   if (!cols.length) L.push(" 0 <= x0 <= 0");
   if (integer && cols.length) L.push("General", " " + cols.map((_, j) => `x${j}`).join(" "));
+  if (small.length) L.push("Binary", " " + small.map((m) => `y${m.j}`).join(" "));
   L.push("End");
   return L.join("\n");
 }
@@ -351,6 +362,8 @@ export function limitBroken(cols, lots, x, band) {
   const isCorp = (/** @type {{ o: Offer }} */ c) => c.o.kind === "corporate";
   const C = total(isCorp);
   if (lots.some((n, j) => !Number.isInteger(n) || n < 0 || n > maxLotsOf(cols[j], Infinity))) return { limit: "whole lots on offer", cut: () => true };
+  const tiny = lots.findIndex((n, j) => n > 0 && n < minLotsOf(cols[j], x));
+  if (tiny >= 0) return { limit: `smallest holding (${cols[tiny].o.id} for ${cols[tiny].h.id})`, cut: (c) => c === cols[tiny] };
   if (total(() => true) > x.money + tol) return { limit: "budget", cut: () => true };
   for (const h of x.holders) if (h.money !== undefined && total((c) => c.h.id === h.id) > h.money + tol) return { limit: `money of ${h.id}`, cut: (c) => c.h.id === h.id };
   // a band runs up to Rs 1 below its top
@@ -401,16 +414,17 @@ export function repair(cols, frac, x, band) {
   const isShare = (/** @type {{ limit: string }} */ b) => b.limit.startsWith("one bond") || b.limit.startsWith("one issuer");
   const raise = (/** @type {{ limit: string, cut: (c: any) => boolean }} */ fix) => [...order].reverse().find((k) => {
     if (cols[k].o.kind !== "corporate" || fix.cut(cols[k])) return false;
-    lots[k]++;
+    const step = lots[k] === 0 ? minLotsOf(cols[k], x) : 1;
+    lots[k] += step;
     const after = limitBroken(cols, lots, x, band);
     const ok = after === null || (isShare(after) && !after.cut(cols[k]));
-    lots[k]--;
+    lots[k] -= step;
     return ok;
   });
   for (let broken = limitBroken(cols, lots, x, band), guard = 0; broken && guard < 100000; broken = limitBroken(cols, lots, x, band), guard++) {
     const fix = broken;
     const up = isShare(fix) ? raise(fix) : undefined;
-    if (up !== undefined) { lots[up]++; continue; }
+    if (up !== undefined) { lots[up] += lots[up] === 0 ? minLotsOf(cols[up], x) : 1; continue; }
     const j = order.find((k) => lots[k] > 0 && fix.cut(cols[k]));
     if (j === undefined) return null;
     lots[j]--;
@@ -418,8 +432,10 @@ export function repair(cols, frac, x, band) {
   for (let added = true; added;) {
     added = false;
     for (const j of [...order].reverse()) {
-      lots[j]++;
-      if (keepsLimits(cols, lots, x, band)) added = true; else lots[j]--;
+      // a line not yet held starts at its fewest lots (registry picker.min-line), else one lot more
+      const step = lots[j] === 0 ? minLotsOf(cols[j], x) : 1;
+      lots[j] += step;
+      if (keepsLimits(cols, lots, x, band)) added = true; else lots[j] -= step;
     }
   }
   return keepsLimits(cols, lots, x, band) ? lots : null;
@@ -531,7 +547,7 @@ export function pickBonds(x, highs) {
     reason: !cols.length ? "no bond passed the checks" : leftover < smallest ? "less than the smallest lot of any bond that passed the checks" : "the limits per bond, per issuer and per band leave it over" } : null;
   return { holdings, spent, leftover, leftoverLine, value: best?.value ?? 0, band: best?.band ?? null, proven: best?.proven ?? true, excluded,
     ...(nt ? { needsMet: best !== null && Number.isFinite(cash), startCash: Number.isFinite(cash) ? cash : null, cashCap: nt.cap, firstPayment: nt.firstPayment } : {}),
-    uses: ["picker.limits", "credit.unverified-limits", "picker.sdl-per-state", "picker.lp-switch", "picker.mip-gap", "credit.recovery", ...(cols.some((c) => c.o.kind === "fd") ? ["dicgc.limit"] : []), ...(cols.some((c) => c.h.kind === "huf" && hufBid(c.o)) ? ["picker.huf-exchange-bid"] : []), ...(nt ? ["picker.cash-needs"] : [])] };
+    uses: ["picker.limits", "credit.unverified-limits", "picker.sdl-per-state", "picker.lp-switch", "picker.mip-gap", "credit.recovery", ...((x.limits.minLine ?? 0) > 0 ? ["picker.min-line"] : []), ...(cols.some((c) => c.o.kind === "fd") ? ["dicgc.limit"] : []), ...(cols.some((c) => c.h.kind === "huf" && hufBid(c.o)) ? ["picker.huf-exchange-bid"] : []), ...(nt ? ["picker.cash-needs"] : [])] };
 }
 
 /**
